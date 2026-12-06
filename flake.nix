@@ -70,13 +70,14 @@
                                                         } ;
                                                 testScript =
                                                     ''
+                                                        client.wait_for_unit("multi-user.target")
                                                         client.succeed("setup")
                                                         client.failure("su -s /bin/sh -c use not-allowed")
                                                         client.succeed("su -s /bin/sh -c use allowed")
                                                     '' ;
                                             } ;
                             implementation =
-                                { config , ... } :
+                                { pkgs , config , ... } @module :
                                     let
                                         identified = input module ;
                                         in
@@ -91,14 +92,7 @@
                                                                         message = "sequential.start must be less than sequential.ceiling" ;
                                                                     }
                                                                 ] ;
-                                                            users.groups.${ config.sequential.group } = { } ;
-                                                        } ;
-                                                    options.sequential =
-                                                        {
-                                                            ceiling = lib.mkOption { default = 10000000000000000 ; type = lib.types.ints.positive ; } ;
-                                                            directory = lib.mkOption { default = "/etc/sequential" ; type = lib.types.strMatching "/.*" ; } ;
-                                                            group = lib.mkOption { default = "sequential" ; type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
-                                                            packages =
+                                                            sequential.packages =
                                                                 {
                                                                     setup =
                                                                         pkgs.writeShellApplication
@@ -139,6 +133,18 @@
                                                                                         printf '%0${ builtins.stringLength ( builtins.toString ( config.sequential.ceiling - 1 ) }d' "$CURRENT"
                                                                                     '' ;
                                                                             } ;
+                                                                } ;
+                                                            users.groups.${ config.sequential.group } = { } ;
+                                                        } ;
+                                                    options.sequential =
+                                                        {
+                                                            ceiling = lib.mkOption { default = 10000000000000000 ; type = lib.types.ints.positive ; } ;
+                                                            directory = lib.mkOption { default = "/etc/sequential" ; type = lib.types.strMatching "/.*" ; } ;
+                                                            group = lib.mkOption { default = "sequential" ; type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
+                                                            packages =
+                                                                {
+                                                                    setup = lib.mkOption { readonly = true ; type = lib.types.package ; } ;
+                                                                    use = lib.mkOption { readonly = true ; type = lib.types.package ; } ;
                                                                 } ;
                                                             start = lib.mkOption { default = 0 ; type = lib.types.ints.nonnegative ; } ;
                                                         } ;
