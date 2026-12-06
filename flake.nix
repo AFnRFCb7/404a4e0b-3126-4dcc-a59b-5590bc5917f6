@@ -143,8 +143,8 @@
                                                             group = lib.mkOption { default = "sequential" ; type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
                                                             packages =
                                                                 {
-                                                                    setup = lib.mkOption { readonly = true ; type = lib.types.package ; } ;
-                                                                    use = lib.mkOption { readonly = true ; type = lib.types.package ; } ;
+                                                                    setup = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
+                                                                    use = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                                                 } ;
                                                             start = lib.mkOption { default = 0 ; type = lib.types.ints.nonnegative ; } ;
                                                         } ;
