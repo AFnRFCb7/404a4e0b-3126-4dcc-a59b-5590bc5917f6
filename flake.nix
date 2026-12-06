@@ -101,54 +101,43 @@
                                                             packages =
                                                                 {
                                                                     setup =
-                                                                        lib.mkOption
+                                                                        pkgs.writeShellApplication
                                                                             {
-                                                                                default =
-                                                                                    pkgs.writeShellApplication
-                                                                                        {
-                                                                                            name = "sequential" ;
-                                                                                            runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
-                                                                                            text =
-                                                                                                ''
-                                                                                                    mkdir --parents "${ config.sequential.directory }"
-                                                                                                    touch "${ config.sequential.directory }/lock"
-                                                                                                    chown root:${ config.sequential.group } "${ config.sequential.directory }/lock"
-                                                                                                    chmod 0660 "${ config.sequential.directory }/lock"
-                                                                                                    exec 187>> "${ config.sequential.directory }/lock"
-                                                                                                    flock -x 187
-                                                                                                    chown root:${ config.sequential.group } "${ config.sequential.directory }"
-                                                                                                    chmod 0750 "${ config.sequential.directory }"
-                                                                                                    if [[ ! -f "${ config.sequential.directory }/counter" ]]
-                                                                                                    then
-                                                                                                        echo -n ${ builtins.toString config.sequential.start } > "${ config.sequential.directory }/counter"
-                                                                                                    fi
-                                                                                                    chown root:${ config.sequential.group } "${ config.sequential.directory }/counter"
-                                                                                                    chmod 0660 "${ config.sequential.directory }/counter"
-                                                                                                '' ;
-                                                                                        } ;
-                                                                                type = lib.types.package ;
+                                                                                name = "sequential" ;
+                                                                                runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
+                                                                                text =
+                                                                                    ''
+                                                                                        mkdir --parents "${ config.sequential.directory }"
+                                                                                        touch "${ config.sequential.directory }/lock"
+                                                                                        chown root:${ config.sequential.group } "${ config.sequential.directory }/lock"
+                                                                                        chmod 0660 "${ config.sequential.directory }/lock"
+                                                                                        exec 187>> "${ config.sequential.directory }/lock"
+                                                                                        flock -x 187
+                                                                                        chown root:${ config.sequential.group } "${ config.sequential.directory }"
+                                                                                        chmod 0750 "${ config.sequential.directory }"
+                                                                                        if [[ ! -f "${ config.sequential.directory }/counter" ]]
+                                                                                        then
+                                                                                            echo -n ${ builtins.toString config.sequential.start } > "${ config.sequential.directory }/counter"
+                                                                                        fi
+                                                                                        chown root:${ config.sequential.group } "${ config.sequential.directory }/counter"
+                                                                                        chmod 0660 "${ config.sequential.directory }/counter"
+                                                                                    '' ;
                                                                             } ;
-
                                                                     use =
-                                                                        lib.mkOption
+                                                                        pkgs.writeShellApplication
                                                                             {
-                                                                                default =
-                                                                                    pkgs.writeShellApplication
-                                                                                        {
-                                                                                            name = "sequential" ;
-                                                                                            runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
-                                                                                            text =
-                                                                                                ''
-                                                                                                    exec 196>> "${ config.sequential.directory }/lock"
-                                                                                                    flock -x 196
-                                                                                                    CURRENT="$( cat "${ config.sequential.directory }/counter" )"
-                                                                                                    [[ "$CURRENT" =~ ^[0-9]+$ ]] || exit 1
-                                                                                                    NEXT=$(( ( CURRENT + 1 ) % ${ builtins.toString config.sequential.ceiling } ))
-                                                                                                    echo -n "$NEXT" > "${ config.sequential.directory }/counter"
-                                                                                                    printf '%0${ builtins.stringLength ( builtins.toString ( config.sequential.ceiling - 1 ) }d' "$CURRENT"
-                                                                                                '' ;
-                                                                                        } ;
-                                                                                type = lib.types.package ;
+                                                                                name = "sequential" ;
+                                                                                runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
+                                                                                text =
+                                                                                    ''
+                                                                                        exec 196>> "${ config.sequential.directory }/lock"
+                                                                                        flock -x 196
+                                                                                        CURRENT="$( cat "${ config.sequential.directory }/counter" )"
+                                                                                        [[ "$CURRENT" =~ ^[0-9]+$ ]] || exit 1
+                                                                                        NEXT=$(( ( CURRENT + 1 ) % ${ builtins.toString config.sequential.ceiling } ))
+                                                                                        echo -n "$NEXT" > "${ config.sequential.directory }/counter"
+                                                                                        printf '%0${ builtins.stringLength ( builtins.toString ( config.sequential.ceiling - 1 ) }d' "$CURRENT"
+                                                                                    '' ;
                                                                             } ;
                                                                 } ;
                                                             start = lib.mkOption { default = 0 ; type = lib.types.ints.nonnegative ; } ;
