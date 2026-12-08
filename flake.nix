@@ -4,7 +4,7 @@
         { self } :
             {
                 lib =
-                    { input , output } :
+                    { input ? x : x , output ? x : x } :
                         let
                             check =
                                 system : runNixOSTest :
