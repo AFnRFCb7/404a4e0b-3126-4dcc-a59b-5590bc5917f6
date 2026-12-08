@@ -146,7 +146,7 @@
                                                                     setup = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                                                     use = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                                                 } ;
-                                                            start = lib.mkOption { default = 0 ; type = lib.types.ints.nonnegative ; } ;
+                                                            start = lib.mkOption { default = 0 ; type = lib.types.ints.nonnegativeInt ; } ;
                                                         } ;
                                                 } ;
                             in
