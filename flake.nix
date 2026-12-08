@@ -130,7 +130,7 @@
                                                                                         [[ "$CURRENT" =~ ^[0-9]+$ ]] || exit 1
                                                                                         NEXT=$(( ( CURRENT + 1 ) % ${ builtins.toString config.sequential.ceiling } ))
                                                                                         echo -n "$NEXT" > "${ config.sequential.directory }/counter"
-                                                                                        printf '%0${ builtins.stringLength ( builtins.toString ( config.sequential.ceiling - 1 ) }d' "$CURRENT"
+                                                                                        printf '%0${ builtins.stringLength ( builtins.toString ( config.sequential.ceiling - 1 ) ) }d' "$CURRENT"
                                                                                     '' ;
                                                                             } ;
                                                                 } ;
