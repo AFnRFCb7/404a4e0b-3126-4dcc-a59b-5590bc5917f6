@@ -136,6 +136,7 @@
                                                                 } ;
                                                             users.groups.${ config.sequential.group } = { } ;
                                                         } ;
+                                                    key = "1162366317762352" ;
                                                     options.sequential =
                                                         {
                                                             ceiling = lib.mkOption { default = 10000000000000000 ; type = lib.types.ints.positive ; } ;
