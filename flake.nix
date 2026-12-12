@@ -124,13 +124,29 @@
                                                                                 runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
                                                                                 text =
                                                                                     ''
-                                                                                        exec 196>> "${ config.sequential.directory }/lock"
-                                                                                        flock -x 196
-                                                                                        CURRENT="$( cat "${ config.sequential.directory }/counter" )"
-                                                                                        [[ "$CURRENT" =~ ^[0-9]+$ ]] || exit 1
-                                                                                        NEXT=$(( ( CURRENT + 1 ) % ${ builtins.toString config.sequential.ceiling } ))
-                                                                                        echo -n "$NEXT" > "${ config.sequential.directory }/counter"
-                                                                                        printf '%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.sequential.ceiling - 1 ) ) ) }d' "$CURRENT"
+                                                                                        if [[ ! -d "${ config.sequential.directory }" ]]
+                                                                                        then
+                                                                                            echo "ERROR:  sequential has not been initialized.  ${ config.sequential.directory } does not exist"
+                                                                                            exit 9
+                                                                                        else
+                                                                                            if ! touch "${ config.sequential.directory }/lock" > /dev/null 2>&1
+                                                                                            then
+                                                                                                echo "ERROR:  sequential has not been initialized.  ${ config.sequential.directory }/lock is untouchable" >&2
+                                                                                                exit 9
+                                                                                            fi
+                                                                                            if ! touch "${ config.sequential.directory }/counter" > /dev/null 2>&1
+                                                                                            then
+                                                                                                echo "ERROR:  sequential has not been initialized.  ${ config.sequential.directory }/counter is untouchable" >&2
+                                                                                                exit 9
+                                                                                            fi
+                                                                                            exec 196>> "${ config.sequential.directory }/lock"
+                                                                                            flock -x 196
+                                                                                            CURRENT="$( cat "${ config.sequential.directory }/counter" )"
+                                                                                            [[ "$CURRENT" =~ ^[0-9]+$ ]] || exit 1
+                                                                                            NEXT=$(( ( CURRENT + 1 ) % ${ builtins.toString config.sequential.ceiling } ))
+                                                                                            echo -n "$NEXT" > "${ config.sequential.directory }/counter"
+                                                                                            printf '%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.sequential.ceiling - 1 ) ) ) }d' "$CURRENT"
+                                                                                        fi
                                                                                     '' ;
                                                                             } ;
                                                                 } ;
