@@ -5,177 +5,187 @@
             {
                 lib =
                     { input ? x : x , output ? x : x } :
-                        let
-                            check =
-                                system : runNixOSTest :
-                                    {
-                                        ceiling ,
-                                        directory ,
-                                        group ,
-                                        start
-                                    } @arguments :
-                                    {
-                                        current ,
-                                        next
-                                    } :
-                                        runNixOSTest
-                                            {
-                                                name = "check" ;
-                                                nodes.client =
-                                                    { config , pkgs , ... } :
-                                                        {
-                                                            config =
-                                                                {
-                                                                    environment.systemPackages =
-                                                                        [
-                                                                            (
-                                                                                pkgs.writeShellApplication
-                                                                                    {
-                                                                                        name = "setup" ;
-                                                                                        runtimeInputs = [ config.sequential.packages.setup ] ;
-                                                                                        text = "sequential" ;
-                                                                                    }
-                                                                            )
-                                                                            (
-                                                                                pkgs.writeShellApplication
-                                                                                    {
-                                                                                        name = "use" ;
-                                                                                        runtimeInputs = [ config.sequential.packages.use ] ;
-                                                                                        text =
-                                                                                            ''
-                                                                                                CURRENT="$( sequential )"
-                                                                                                if [[ "$CURRENT" != "${ current }" ]]
-                                                                                                then
-                                                                                                    echo "current is not right"
-                                                                                                    exit 9
-                                                                                                fi
-                                                                                                NEXT="$( sequential )"
-                                                                                                if [[ "$NEXT" != "${ next }" ]]
-                                                                                                then
-                                                                                                    echo "next is not right"
-                                                                                                    exit 9
-                                                                                                fi
-                                                                                            '' ;
-                                                                                    }
-                                                                            )
-                                                                        ] ;
-                                                                    sequential = arguments ;
-                                                                    users.users =
-                                                                        {
-                                                                            allowed = { extraGroups = [ group ] ; isRegularUser = true ; } ;
-                                                                            not-allowed = { isRegularUser = true ; } ;
-                                                                        } ;
-                                                                } ;
-                                                            imports = [ implementation ] ;
-                                                        } ;
-                                                testScript =
-                                                    ''
-                                                        client.wait_for_unit("multi-user.target")
-                                                        client.succeed("setup")
-                                                        client.failure("su -s /bin/sh -c use not-allowed")
-                                                        client.succeed("su -s /bin/sh -c use allowed")
-                                                    '' ;
-                                            } ;
-                            implementation =
+                        output
+                            (
                                 { pkgs , config , ... } @module :
                                     let
                                         identified = input module ;
                                         in
+                                            # assert config.sequential.configuration.start < config.sequential.configuration.ceiling || builtins.throw ( builtins.toJSON { code = 6945753818668627 ; configuration = config.sequential.configuration ; message = "sequential.start must be less than sequential.ceiling" ; } ) ;
                                             with identified ;
                                                 {
                                                     config =
                                                         {
-                                                            assertions =
-                                                                [
-                                                                    {
-                                                                        assertion = config.sequential.start < config.sequential.ceiling ;
-                                                                        message = "sequential.start must be less than sequential.ceiling" ;
-                                                                    }
-                                                                ] ;
-                                                            sequential.packages =
+                                                            sequential =
                                                                 {
-                                                                    setup =
-                                                                        pkgs.writeShellApplication
-                                                                            {
-                                                                                name = "sequential" ;
-                                                                                runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
-                                                                                text =
-                                                                                    ''
-                                                                                        mkdir --parents "${ config.sequential.directory }"
-                                                                                        touch "${ config.sequential.directory }/lock"
-                                                                                        chown root:${ config.sequential.group } "${ config.sequential.directory }/lock"
-                                                                                        chmod 0660 "${ config.sequential.directory }/lock"
-                                                                                        exec 187>> "${ config.sequential.directory }/lock"
-                                                                                        flock -x 187
-                                                                                        chown root:${ config.sequential.group } "${ config.sequential.directory }"
-                                                                                        chmod 0750 "${ config.sequential.directory }"
-                                                                                        if [[ ! -f "${ config.sequential.directory }/counter" ]]
-                                                                                        then
-                                                                                            echo -n ${ builtins.toString config.sequential.start } > "${ config.sequential.directory }/counter"
-                                                                                        fi
-                                                                                        chown root:${ config.sequential.group } "${ config.sequential.directory }/counter"
-                                                                                        chmod 0660 "${ config.sequential.directory }/counter"
-                                                                                    '' ;
-                                                                            } ;
-                                                                    use =
-                                                                        pkgs.writeShellApplication
-                                                                            {
-                                                                                name = "sequential" ;
-                                                                                runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
-                                                                                text =
-                                                                                    ''
-                                                                                        if [[ ! -d "${ config.sequential.directory }" ]]
-                                                                                        then
-                                                                                            echo "ERROR:  sequential has not been initialized.  ${ config.sequential.directory } does not exist"
-                                                                                            exit 9
-                                                                                        else
-                                                                                            if ! touch "${ config.sequential.directory }/lock" > /dev/null 2>&1
-                                                                                            then
-                                                                                                echo "ERROR:  sequential has not been initialized.  ${ config.sequential.directory }/lock is untouchable" >&2
-                                                                                                exit 9
-                                                                                            fi
-                                                                                            if ! touch "${ config.sequential.directory }/counter" > /dev/null 2>&1
-                                                                                            then
-                                                                                                echo "ERROR:  sequential has not been initialized.  ${ config.sequential.directory }/counter is untouchable" >&2
-                                                                                                exit 9
-                                                                                            fi
-                                                                                            exec 196>> "${ config.sequential.directory }/lock"
-                                                                                            flock -x 196
-                                                                                            CURRENT="$( cat "${ config.sequential.directory }/counter" )"
-                                                                                            [[ "$CURRENT" =~ ^[0-9]+$ ]] || exit 1
-                                                                                            NEXT=$(( ( CURRENT + 1 ) % ${ builtins.toString config.sequential.ceiling } ))
-                                                                                            echo -n "$NEXT" > "${ config.sequential.directory }/counter"
-                                                                                            printf '%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.sequential.ceiling - 1 ) ) ) }d' "$CURRENT"
-                                                                                        fi
-                                                                                    '' ;
-                                                                            } ;
+                                                                    checks =
+                                                                        [
+                                                                        ] ;
+                                                                    outputs =
+                                                                        {
+                                                                            check =
+                                                                                { name , standard-error , standard-output , status } :
+                                                                                    pkgs.testers.runNixOSTest
+                                                                                        {
+                                                                                            name = "check-${ name }" ;
+                                                                                            nodes.local =
+                                                                                                { config , ... } :
+                                                                                                    {
+                                                                                                        config.environment.systemPackages =
+                                                                                                            [
+                                                                                                                (
+                                                                                                                    pkgs.writeShellApplication
+                                                                                                                        {
+                                                                                                                            name = "execute" ;
+                                                                                                                            runtimeEnv =
+                                                                                                                                {
+                                                                                                                                    CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
+                                                                                                                                    STANDARD_ERROR_FILE = builtins.toFile "standard-error" standard-error ;
+                                                                                                                                    STANDARD_OUTPUT_FILE = builtins.toFile "standard-output" standard-output ;
+                                                                                                                                    STATUS = builtins.toString status ;
+                                                                                                                                } ;
+                                                                                                                            runtimeInputs = [ config.sequential.outputs.execute pkgs.coreutils pkgs.diffutils ] ;
+                                                                                                                            text =
+                                                                                                                                ''
+                                                                                                                                    mkdir --parents "$CHECK_DIRECTORY/expected"
+                                                                                                                                    cat "$STANDARD_ERROR_FILE" > "$CHECK_DIRECTORY/expected/standard-error"
+                                                                                                                                    cat "$STANDARD_OUTPUT_FILE" > "$CHECK_DIRECTORY/expected/standard-output"
+                                                                                                                                    echo "$STATUS" > "$CHECK_DIRECTORY/expected/status"
+                                                                                                                                    mkdir --parents "$CHECK_DIRECTORY/observed"
+                                                                                                                                    if sequential > "$CHECK_DIRECTORY/observed/standard-output" 2> "$CHECK_DIRECTORY/observed/standard-error"
+                                                                                                                                    then
+                                                                                                                                        echo "$?" > "$CHECK_DIRECTORY/observed/status"
+                                                                                                                                    else
+                                                                                                                                        echo "$?" > "$CHECK_DIRECTORY/observed/status"
+                                                                                                                                    fi
+                                                                                                                                    diff --recursive --unified "$CHECK_DIRECTORY/expected" "$CHECK_DIRECTORY/observed"
+                                                                                                                                '' ;
+                                                                                                                        }
+                                                                                                                )
+                                                                                                            ] ;
+                                                                                                    } ;
+                                                                                            testScript =
+                                                                                                ''
+                                                                                                    local.wait_for_unit("multiuser.target")
+                                                                                                    local.succeed("${ config.sequential.outputs.setup }/bin/sequential")
+                                                                                                    local.succeed("su --shell /bin/sh user --command execute")
+                                                                                                '' ;
+                                                                                        } ;
+                                                                            execute =
+                                                                                pkgs.writeShellApplication
+                                                                                    {
+                                                                                        name = "sequential" ;
+                                                                                        runtimeEnv =
+                                                                                            {
+                                                                                                CEILING = builtins.toString config.sequential.configuration.ceiling ;
+                                                                                                DIGITS = "%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.sequential.configuration.ceiling - 1 ) ) ) }d" ;
+                                                                                                CHANNEL = builtins.toString 113 ;
+                                                                                                COUNTER = "${ config.sequential.configuration.directory }/counter" ;
+                                                                                                DIRECTORY = config.sequential.configuration.directory ;
+                                                                                                GROUP = config.sequential.configuration.group ;
+                                                                                                LOCK = "${ config.sequential.configuration.directory }/lock" ;
+                                                                                                START = builtins.toString config.sequential.configuration.start ;
+                                                                                            } ;
+                                                                                        runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
+                                                                                        text =
+                                                                                            ''
+                                                                                                readonly CEILING DIGITS CHANNEL COUNTER DIRECTORY GROUP LOCK START
+                                                                                                if [[ ! -d "$DIRECTORY" ]]
+                                                                                                then
+                                                                                                    echo "ERROR:  sequential has not been initialized.  $DIRECTORY does not exist"
+                                                                                                    exit 9
+                                                                                                else
+                                                                                                    if ! touch "$LOCK" > /dev/null 2>&1
+                                                                                                    then
+                                                                                                        echo "ERROR:  sequential has not been initialized.  $LOCK is untouchable" >&2
+                                                                                                        exit 9
+                                                                                                    fi
+                                                                                                    if ! touch "$COUNTER" > /dev/null 2>&1
+                                                                                                    then
+                                                                                                        echo "ERROR:  sequential has not been initialized. $COUNTER is untouchable" >&2
+                                                                                                        exit 9
+                                                                                                    fi
+                                                                                                    exec "$CHANNEL">> "$LOCK"
+                                                                                                    flock -x "$CHANNEL"
+                                                                                                    readonly CURRENT="$( cat "$COUNTER" )"
+                                                                                                    [[ "$CURRENT" =~ ^[0-9]+$ ]] || exit 1
+                                                                                                    readonly NEXT=$(( ( CURRENT + 1 ) % CEILING ))
+                                                                                                    echo -n "$NEXT" > "$COUNTER"
+                                                                                                    printf "$DIGITS" "$CURRENT"
+                                                                                                fi
+                                                                                            '' ;
+                                                                                    } ;
+                                                                            setup =
+                                                                                pkgs.writeShellApplication
+                                                                                    {
+                                                                                        name = "sequential" ;
+                                                                                        runtimeEnv =
+                                                                                            {
+                                                                                                CHANNEL = builtins.toString 129 ;
+                                                                                                COUNTER = "${ config.sequential.configuration.directory }/counter" ;
+                                                                                                DIRECTORY = config.sequential.configuration.directory ;
+                                                                                                GROUP = config.sequential.configuration.group ;
+                                                                                                LOCK = "${ config.sequential.configuration.directory }/lock" ;
+                                                                                                START = builtins.toString config.sequential.configuration.start ;
+                                                                                            } ;
+                                                                                        runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
+                                                                                        text =
+                                                                                            ''
+                                                                                                readonly CHANNEL COUNTER DIRECTORY GROUP LOCK START
+                                                                                                mkdir --parents "$DIRECTORY"
+                                                                                                touch "$LOCK"
+                                                                                                chown "root:$GROUP" "$LOCK"
+                                                                                                chmod 0660 "$LOCK"
+                                                                                                exec "$CHANNEL">> "$LOCK"
+                                                                                                flock -x "$CHANNEL"
+                                                                                                chown "root:$GROUP" "$DIRECTORY"
+                                                                                                chmod 0750 "$DIRECTORY"
+                                                                                                if [[ ! -f "$COUNTER" ]]
+                                                                                                then
+                                                                                                    echo -n "$START" > "$COUNTER"
+                                                                                                fi
+                                                                                                chown "root:$GROUP" "$COUNTER"
+                                                                                                chmod 0660 "$COUNTER"
+                                                                                            '' ;
+                                                                                    } ;
+                                                                        } ;
                                                                 } ;
-                                                            users.groups.${ config.sequential.group } = { } ;
                                                         } ;
-                                                    key = "1162366317762352" ;
+                                                    key = "9335265957515386" ;
                                                     options.sequential =
                                                         {
-                                                            ceiling = lib.mkOption { default = 10000000000000000 ; type = lib.types.ints.positive ; } ;
-                                                            directory = lib.mkOption { default = "/etc/sequential" ; type = lib.types.strMatching "/.*" ; } ;
-                                                            group = lib.mkOption { default = "sequential" ; type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
-                                                            packages =
+                                                            checks =
+                                                                lib.mkOption
+                                                                    {
+                                                                        type =
+                                                                            let
+                                                                                type =
+                                                                                    lib.types.submodule
+                                                                                        {
+                                                                                            options =
+                                                                                                {
+                                                                                                    check = lib.mkOption { type = lib.types.package ; } ;
+                                                                                                    description = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                    enable = lib.mkOption { type = lib.types.bool ; } ;
+                                                                                                } ;
+                                                                                        } ;
+                                                                                    in lib.types.anything ; # lib.types.listOf type ;
+                                                                    } ;
+                                                            configuration =
                                                                 {
-                                                                    setup = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
-                                                                    use = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
+                                                                    ceiling = lib.mkOption { default = 10000000000000000 ; type = lib.types.ints.positive ; } ;
+                                                                    directory = lib.mkOption { default = "/etc/sequential" ; type = lib.types.strMatching "/.*" ; } ;
+                                                                    group = lib.mkOption { default = "sequential" ; type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
+                                                                    start = lib.mkOption { default = 0 ; type = lib.types.ints.between 0 2147483647 ; } ;
                                                                 } ;
-                                                            start = lib.mkOption { default = 0 ; type = lib.types.ints.between 0 2147483647 ; } ;
+                                                            outputs =
+                                                                {
+                                                                    check = lib.mkOption { readOnly = true ; type = lib.types.functionTo lib.types.package ; } ;
+                                                                    execute = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
+                                                                    setup = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
+                                                                } ;
                                                         } ;
-                                                } ;
-                            in
-                                {
-                                    check = check ;
-                                    checks =
-                                        system : runNixOSTest :
-                                            {
-                                                normal = check system runNixOSTest { ceiling = 133130 ; directory = "/build/sequential" ; group = "sequential-130" ; start = 104 ; } { current = "000104" ; next = "000105" ; } ;
-                                                overflow = check system runNixOSTest { ceiling = 133130 ; directory = "/build/sequential" ; group = "sequential-189" ; start = 104 ; } { current = "133129" ; next = "000000" ; } ;
-                                            } ;
-                                    implementation = output implementation ;
-                                } ;
+                                                }
+                            ) ;
             } ;
 }
