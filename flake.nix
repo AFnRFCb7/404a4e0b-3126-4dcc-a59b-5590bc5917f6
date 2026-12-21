@@ -23,14 +23,19 @@
                                                                 {
                                                                     checks =
                                                                         [
+                                                                            {
+                                                                                check = check { standard-error = "1641172282565735" ; standard-output = "3615571166822774" ; status = 124 ; } ;
+                                                                                description = "easy" ;
+                                                                                enable = false ;
+                                                                            }
                                                                         ] ;
                                                                     outputs =
                                                                         {
                                                                             check =
-                                                                                { name , standard-error , standard-output , status } :
+                                                                                { standard-error , standard-output , status } :
                                                                                     pkgs.testers.runNixOSTest
                                                                                         {
-                                                                                            name = "check-${ name }" ;
+                                                                                            name = "check" ;
                                                                                             nodes.local =
                                                                                                 { config , ... } :
                                                                                                     {
