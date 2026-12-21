@@ -1,3 +1,7 @@
+# TODO
+# implement the following assertion
+#  module's config argument while defining config
+# assert config.sequential.configuration.start < config.sequential.configuration.ceiling || builtins.throw ( builtins.toJSON { code = 6945753818668627 ; configuration = config.sequential.configuration ; message = "sequential.start must be less than sequential.ceiling" ; } ) ;
 {
     inputs = { } ;
     outputs =
@@ -11,7 +15,6 @@
                                     let
                                         identified = input module ;
                                         in
-                                            # assert config.sequential.configuration.start < config.sequential.configuration.ceiling || builtins.throw ( builtins.toJSON { code = 6945753818668627 ; configuration = config.sequential.configuration ; message = "sequential.start must be less than sequential.ceiling" ; } ) ;
                                             with identified ;
                                                 {
                                                     config =
