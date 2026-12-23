@@ -14,8 +14,8 @@
                                                 name = "check" ;
                                                 nodes.local =
                                                     let
-                                                        sequential = config.sequential.check.configuration.sequential ;
-                                                        group = config.sequential.check.configuration.group ;
+                                                        configuration_ = config.sequential.configuration ;
+                                                        configuration__ = config.sequential.check.configuration ;
                                                         in
                                                             { config , ... } :
                                                                 {
@@ -30,7 +30,7 @@
                                                                                                 runtimeEnv =
                                                                                                     {
                                                                                                         CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
-                                                                                                        STANDARD_OUTPUT_FILE = builtins.toFile "standard-output" sequential ;
+                                                                                                        STANDARD_OUTPUT_FILE = builtins.toFile "standard-output" configuration__.sequential ;
                                                                                                     } ;
                                                                                                 runtimeInputs =
                                                                                                     [
@@ -63,7 +63,7 @@
                                                                                                 runtimeEnv =
                                                                                                     {
                                                                                                         CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
-                                                                                                        GROUP = group ;
+                                                                                                        GROUP = configuration_.group ;
                                                                                                     } ;
                                                                                                 runtimeInputs = [ config.sequential.outputs.setup pkgs.coreutils ] ;
                                                                                                 text =
@@ -77,10 +77,11 @@
                                                                                             }
                                                                                     )
                                                                                 ] ;
+                                                                            sequential.configuration = configuration_ ;
                                                                             users =
                                                                                 {
-                                                                                    groups.group = { name = group ; } ;
-                                                                                    users.user = { extraGroups = [ group ] ; isNormalUser = true ; } ;
+                                                                                    groups.${ configuration_.group } = { } ;
+                                                                                    users.user = { extraGroups = [ configuration_.group ] ; isNormalUser = true ; } ;
                                                                                 } ;
                                                                         } ;
                                                                     imports = [ implementation ] ;
@@ -95,11 +96,7 @@
                                     key = "8998684158796137" ;
                                     options.sequential.check =
                                         {
-                                            configuration =
-                                                {
-                                                    group = lib.mkOption { default = "sequential" ; type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
-                                                    sequential = lib.mkOption { default = "0000000000000000" ; type = lib.types.str ; } ;
-                                                } ;
+                                            configuration.sequential = lib.mkOption { default = "0000000000000000" ; type = lib.types.str ; } ;
                                             output =
                                                 lib.mkOption
                                                     {
@@ -122,13 +119,42 @@
                                                                     specialArgs = { inherit pkgs ; } ;
                                                                     modules =
                                                                         [
-                                                                            ( { ... } : { } )
                                                                             implementation
                                                                             check
                                                                         ] ;
                                                                 } ;
                                                         in eval.config.sequential.check.output ;
-                                                description = "easy" ;
+                                                description = "the defaults work" ;
+                                                enable = true ;
+                                            }
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            (
+                                                                                { ... } :
+                                                                                {
+                                                                                    sequential =
+                                                                                        {
+                                                                                            check.configuration.sequential = "0000" ;
+                                                                                            configuration =
+                                                                                                {
+                                                                                                    ceiling = 10000 ;
+                                                                                                } ;
+                                                                                        } ;
+                                                                                }
+                                                                            )
+                                                                            implementation
+                                                                            check
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.sequential.check.output ;
+                                                description = "the defaults work" ;
                                                 enable = true ;
                                             }
                                         ] ;
@@ -156,7 +182,7 @@
                                         } ;
                                 } ;
                         implementation =
-                            { lib , pkgs , config , ... } :
+                            { lib , pkgs , config , ... } @module :
                                 {
                                     config =
                                         {
