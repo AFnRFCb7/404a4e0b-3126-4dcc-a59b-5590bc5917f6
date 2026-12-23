@@ -5,7 +5,157 @@
             {
                 lib =
                     let
-                        base =
+                        check =
+                            { lib , pkgs , config , ... } :
+                                {
+                                    config.sequential.check.output =
+                                        pkgs.testers.runNixOSTest
+                                            {
+                                                name = "check" ;
+                                                nodes.local =
+                                                    let
+                                                        sequential = config.sequential.check.configuration.sequential ;
+                                                        group = config.sequential.check.configuration.group ;
+                                                        in
+                                                            { config , ... } :
+                                                                {
+                                                                    config =
+                                                                        {
+                                                                            environment.systemPackages =
+                                                                                [
+                                                                                    (
+                                                                                        pkgs.writeShellApplication
+                                                                                            {
+                                                                                                name = "execute" ;
+                                                                                                runtimeEnv =
+                                                                                                    {
+                                                                                                        CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
+                                                                                                        STANDARD_OUTPUT_FILE = builtins.toFile "standard-output" sequential ;
+                                                                                                    } ;
+                                                                                                runtimeInputs =
+                                                                                                    [
+                                                                                                        config.sequential.outputs.execute
+                                                                                                        pkgs.coreutils
+                                                                                                        pkgs.diffutils
+                                                                                                    ] ;
+                                                                                                text =
+                                                                                                    ''
+                                                                                                        readonly CHECK_DIRECTORY STANDARD_OUTPUT_FILE
+                                                                                                        mkdir --parents "$CHECK_DIRECTORY/expected"
+                                                                                                        touch "$CHECK_DIRECTORY/expected/standard-error"
+                                                                                                        cat "$STANDARD_OUTPUT_FILE" > "$CHECK_DIRECTORY/expected/standard-output"
+                                                                                                        echo "0" > "$CHECK_DIRECTORY/expected/status"
+                                                                                                        mkdir --parents "$CHECK_DIRECTORY/observed"
+                                                                                                        if sequential > "$CHECK_DIRECTORY/observed/standard-output" 2> "$CHECK_DIRECTORY/observed/standard-error"
+                                                                                                        then
+                                                                                                            echo "$?" > "$CHECK_DIRECTORY/observed/status"
+                                                                                                        else
+                                                                                                            echo "$?" > "$CHECK_DIRECTORY/observed/status"
+                                                                                                        fi
+                                                                                                        diff --recursive --unified "$CHECK_DIRECTORY/expected" "$CHECK_DIRECTORY/observed"
+                                                                                                    '' ;
+                                                                                            }
+                                                                                    )
+                                                                                    (
+                                                                                        pkgs.writeShellApplication
+                                                                                            {
+                                                                                                name = "setup" ;
+                                                                                                runtimeEnv =
+                                                                                                    {
+                                                                                                        CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
+                                                                                                        GROUP = group ;
+                                                                                                    } ;
+                                                                                                runtimeInputs = [ config.sequential.outputs.setup pkgs.coreutils ] ;
+                                                                                                text =
+                                                                                                    ''
+                                                                                                        readonly CHECK_DIRECTORY
+                                                                                                        sequential
+                                                                                                        mkdir --parents "$CHECK_DIRECTORY/expected"
+                                                                                                        chgrp --recursive "$GROUP" "$CHECK_DIRECTORY"
+                                                                                                        chmod --recursive g+rwX "$CHECK_DIRECTORY"
+                                                                                                    '' ;
+                                                                                            }
+                                                                                    )
+                                                                                ] ;
+                                                                            users =
+                                                                                {
+                                                                                    groups.group = { name = group ; } ;
+                                                                                    users.user = { extraGroups = [ group ] ; isNormalUser = true ; } ;
+                                                                                } ;
+                                                                        } ;
+                                                                    imports = [ implementation ] ;
+                                                                } ;
+                                                testScript =
+                                                    ''
+                                                        local.wait_for_unit("multi-user.target")
+                                                        local.succeed("setup")
+                                                        local.succeed("su --shell /bin/sh user --command execute")
+                                                    '' ;
+                                            } ;
+                                    key = "8998684158796137" ;
+                                    options.sequential.check =
+                                        {
+                                            configuration =
+                                                {
+                                                    group = lib.mkOption { default = "sequential" ; type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
+                                                    sequential = lib.mkOption { default = "0000000000000000" ; type = lib.types.str ; } ;
+                                                } ;
+                                            output =
+                                                lib.mkOption
+                                                    {
+                                                        readOnly = true ;
+                                                        type = lib.types.package ;
+                                                    } ;
+                                        } ;
+                                } ;
+                        checks =
+                            { lib , pkgs , config , ... } :
+                                {
+                                    config.sequential.checks =
+                                        [
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            ( { ... } : { } )
+                                                                            implementation
+                                                                            check
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.sequential.check.output ;
+                                                description = "easy" ;
+                                                enable = true ;
+                                            }
+                                        ] ;
+                                    imports = [ implementation check ] ;
+                                    key = "7969737463337995" ;
+                                    options.sequential =
+                                        {
+                                            checks =
+                                                lib.mkOption
+                                                    {
+                                                        type =
+                                                            let
+                                                                type =
+                                                                    lib.types.submodule
+                                                                        {
+                                                                            options =
+                                                                                {
+                                                                                    check = lib.mkOption { type = lib.types.package ; } ;
+                                                                                    description = lib.mkOption { type = lib.types.str ; } ;
+                                                                                    enable = lib.mkOption { type = lib.types.bool ; } ;
+                                                                                } ;
+                                                                        } ;
+                                                                    in lib.types.listOf type ;
+                                                    } ;
+                                        } ;
+                                } ;
+                        implementation =
                             { lib , pkgs , config , ... } :
                                 {
                                     config =
@@ -109,167 +259,11 @@
                                                 } ;
                                         } ;
                                 } ;
-                        check =
-                            { lib , pkgs , config , ... } :
-                                {
-                                    config.sequential.outputs.check =
-                                        { sequential } :
-                                            pkgs.testers.runNixOSTest
-                                                {
-                                                    name = "check" ;
-                                                    nodes.local =
-                                                        { config , ... } :
-                                                            {
-                                                                config =
-                                                                    {
-                                                                        environment.systemPackages =
-                                                                            [
-                                                                                (
-                                                                                    pkgs.writeShellApplication
-                                                                                        {
-                                                                                            name = "execute" ;
-                                                                                            runtimeEnv =
-                                                                                                {
-                                                                                                    CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
-                                                                                                    STANDARD_OUTPUT_FILE = builtins.toFile "standard-output" sequential ;
-                                                                                                } ;
-                                                                                            runtimeInputs =
-                                                                                                [
-                                                                                                    config.sequential.outputs.execute
-                                                                                                    pkgs.coreutils
-                                                                                                    pkgs.diffutils
-                                                                                                ] ;
-                                                                                            text =
-                                                                                                ''
-                                                                                                    readonly CHECK_DIRECTORY STANDARD_OUTPUT_FILE
-                                                                                                    mkdir --parents "$CHECK_DIRECTORY/expected"
-                                                                                                    touch "$CHECK_DIRECTORY/expected/standard-error"
-                                                                                                    cat "$STANDARD_OUTPUT_FILE" > "$CHECK_DIRECTORY/expected/standard-output"
-                                                                                                    echo "0" > "$CHECK_DIRECTORY/expected/status"
-                                                                                                    mkdir --parents "$CHECK_DIRECTORY/observed"
-                                                                                                    if sequential > "$CHECK_DIRECTORY/observed/standard-output" 2> "$CHECK_DIRECTORY/observed/standard-error"
-                                                                                                    then
-                                                                                                        echo "$?" > "$CHECK_DIRECTORY/observed/status"
-                                                                                                    else
-                                                                                                        echo "$?" > "$CHECK_DIRECTORY/observed/status"
-                                                                                                    fi
-                                                                                                    diff --recursive --unified "$CHECK_DIRECTORY/expected" "$CHECK_DIRECTORY/observed"
-                                                                                                '' ;
-                                                                                        }
-                                                                                )
-                                                                                (
-                                                                                    pkgs.writeShellApplication
-                                                                                        {
-                                                                                            name = "setup" ;
-                                                                                            runtimeEnv =
-                                                                                                {
-                                                                                                    CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
-                                                                                                    GROUP = config.sequential.configuration.group ;
-                                                                                                    STANDARD_OUTPUT_FILE = builtins.toFile "standard-output" sequential ;
-                                                                                                } ;
-                                                                                            runtimeInputs = [ config.sequential.outputs.setup pkgs.coreutils ] ;
-                                                                                            text =
-                                                                                                ''
-                                                                                                    readonly CHECK_DIRECTORY STANDARD_OUTPUT_FILE
-                                                                                                    sequential
-                                                                                                    mkdir --parents "$CHECK_DIRECTORY/expected"
-                                                                                                    chgrp --recursive "$GROUP" "$CHECK_DIRECTORY"
-                                                                                                    chmod --recursive g+rwX "$CHECK_DIRECTORY"
-                                                                                                '' ;
-                                                                                        }
-                                                                                )
-                                                                            ] ;
-                                                                        sequential.configuration =
-                                                                            {
-                                                                                ceiling = 6259622432973217 ;
-                                                                                directory = "/build/6976519157923242/sequential" ;
-                                                                                group = "sequential-group" ;
-                                                                            } ;
-                                                                        users =
-                                                                            {
-                                                                                groups.sequential-group = { } ;
-                                                                                users.user = { extraGroups = [ "sequential-group" ] ; isNormalUser = true ; } ;
-                                                                            } ;
-                                                                    } ;
-                                                                imports = [ base ] ;
-                                                            } ;
-                                                    testScript =
-                                                        ''
-                                                            local.wait_for_unit("multi-user.target")
-                                                            local.succeed("setup")
-                                                            local.succeed("su --shell /bin/sh user --command execute")
-                                                        '' ;
-                                                } ;
-                                    key = "8998684158796137" ;
-                                    options.sequential.outputs.check =
-                                        lib.mkOption
-                                            {
-                                                readOnly = true ;
-                                                type = lib.types.functionTo lib.types.package ;
-                                            } ;
-                                } ;
-                    checks =
-                        { lib , pkgs , config , ... } :
+                        in
                             {
-                                config.sequential.checks =
-                                    [
-                                        {
-                                            check =
-                                                let
-                                                    eval =
-                                                        lib.evalModules
-                                                            {
-                                                                specialArgs = { inherit pkgs ; } ;
-                                                                modules =
-                                                                    [
-                                                                        (
-                                                                            { ... } :
-                                                                                {
-                                                                                    config.sequential.configuration =
-                                                                                        {
-                                                                                            ceiling = 6956881956296652 ;
-                                                                                            directory = "/build/2265398274295692/sequential" ;
-                                                                                            group = "6221816246648229" ;
-                                                                                        } ;
-                                                                                }
-                                                                        )
-                                                                        base
-                                                                        check
-                                                                    ] ;
-                                                            } ;
-                                                    in eval.config.sequential.outputs.check { sequential = "0000000000000000" ; } ;
-                                            description = "easy" ;
-                                            enable = true ;
-                                        }
-                                    ] ;
-                                imports = [ base check ] ;
-                                key = "7969737463337995" ;
-                                options.sequential =
-                                    {
-                                        checks =
-                                            lib.mkOption
-                                                {
-                                                    type =
-                                                        let
-                                                            type =
-                                                                lib.types.submodule
-                                                                    {
-                                                                        options =
-                                                                            {
-                                                                                check = lib.mkOption { type = lib.types.package ; } ;
-                                                                                description = lib.mkOption { type = lib.types.str ; } ;
-                                                                                enable = lib.mkOption { type = lib.types.bool ; } ;
-                                                                            } ;
-                                                                    } ;
-                                                                in lib.types.listOf type ;
-                                                } ;
-                                    } ;
-                            } ;
-                    in
-                        { pkgs , config , ... } :
-                            {
-                                imports = [ checks ] ;
-                                key = "5967424739835471" ;
+                                check = check ;
+                                checks = checks ;
+                                implementation = implementation ;
                             } ;
             } ;
 }
