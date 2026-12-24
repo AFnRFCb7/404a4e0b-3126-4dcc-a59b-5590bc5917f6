@@ -28,6 +28,7 @@
                                                                                         pkgs.writeShellApplication
                                                                                             {
                                                                                                 name = "execute" ;
+                                                                                                passthru.directory = config.configuration.directory ;
                                                                                                 runtimeEnv =
                                                                                                     {
                                                                                                         CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
