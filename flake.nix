@@ -1,3 +1,4 @@
+
 {
     inputs = { } ;
     outputs =
@@ -8,14 +9,14 @@
                         check =
                             { lib , pkgs , config , ... } :
                                 {
-                                    config.sequential.check.output =
+                                    config.check.output =
                                         pkgs.testers.runNixOSTest
                                             {
                                                 name = "check" ;
                                                 nodes.local =
                                                     let
-                                                        configuration_ = config.sequential.configuration ;
-                                                        configuration__ = config.sequential.check.configuration ;
+                                                        configuration_ = config.configuration ;
+                                                        configuration__ = config.check.configuration ;
                                                         in
                                                             { config , ... } :
                                                                 {
@@ -30,22 +31,28 @@
                                                                                                 runtimeEnv =
                                                                                                     {
                                                                                                         CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
+                                                                                                        COUNTER = "${ configuration_.directory }/counter" ;
                                                                                                         STANDARD_OUTPUT_FILE = builtins.toFile "standard-output" configuration__.sequential ;
+                                                                                                        START = if configuration__.start == null then "" else configuration__.start ;
                                                                                                     } ;
                                                                                                 runtimeInputs =
                                                                                                     [
-                                                                                                        config.sequential.outputs.execute
+                                                                                                        config.outputs.execute
                                                                                                         pkgs.coreutils
                                                                                                         pkgs.diffutils
                                                                                                     ] ;
                                                                                                 text =
                                                                                                     ''
-                                                                                                        readonly CHECK_DIRECTORY STANDARD_OUTPUT_FILE
+                                                                                                        readonly CHECK_DIRECTORY COUNTER STANDARD_OUTPUT_FILE START
                                                                                                         mkdir --parents "$CHECK_DIRECTORY/expected"
                                                                                                         touch "$CHECK_DIRECTORY/expected/standard-error"
                                                                                                         cat "$STANDARD_OUTPUT_FILE" > "$CHECK_DIRECTORY/expected/standard-output"
                                                                                                         echo "0" > "$CHECK_DIRECTORY/expected/status"
                                                                                                         mkdir --parents "$CHECK_DIRECTORY/observed"
+                                                                                                        if [[ -n "$START" ]]
+                                                                                                        then
+                                                                                                            echo -e "$START" > "$COUNTER"
+                                                                                                        fi
                                                                                                         if sequential > "$CHECK_DIRECTORY/observed/standard-output" 2> "$CHECK_DIRECTORY/observed/standard-error"
                                                                                                         then
                                                                                                             echo "$?" > "$CHECK_DIRECTORY/observed/status"
@@ -65,7 +72,7 @@
                                                                                                         CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
                                                                                                         GROUP = configuration_.group ;
                                                                                                     } ;
-                                                                                                runtimeInputs = [ config.sequential.outputs.setup pkgs.coreutils ] ;
+                                                                                                runtimeInputs = [ config.outputs.setup pkgs.coreutils ] ;
                                                                                                 text =
                                                                                                     ''
                                                                                                         readonly CHECK_DIRECTORY
@@ -77,7 +84,7 @@
                                                                                             }
                                                                                     )
                                                                                 ] ;
-                                                                            sequential.configuration = configuration_ ;
+                                                                            configuration = configuration_ ;
                                                                             users =
                                                                                 {
                                                                                     groups.${ configuration_.group } = { } ;
@@ -94,12 +101,12 @@
                                                     '' ;
                                             } ;
                                     key = "8998684158796137" ;
-                                    options.sequential.check =
+                                    options.check =
                                         {
                                             configuration =
                                                 {
-                                                    sequential = lib.mkOption { default = "0000000000000000" ; type = lib.types.str ; } ;
-                                                    start = lib.mkOption { default = null ; type = lib.types.nullOr lib.types.ints.positives ; } ;
+                                                    sequential = lib.mkOption { default = "0000000000000001" ; type = lib.types.str ; } ;
+                                                    start = lib.mkOption { default = null ; type = lib.types.nullOr lib.types.str ; } ;
 
                                                 } ;
                                             output =
@@ -113,7 +120,7 @@
                         checks =
                             { lib , pkgs , config , ... } :
                                 {
-                                    config.sequential.checks =
+                                    config.checks =
                                         [
                                             {
                                                 check =
@@ -128,7 +135,7 @@
                                                                             check
                                                                         ] ;
                                                                 } ;
-                                                        in eval.config.sequential.check.output ;
+                                                        in eval.config.check.output ;
                                                 description = "the defaults work" ;
                                                 enable = true ;
                                             }
@@ -144,15 +151,16 @@
                                                                             (
                                                                                 { ... } :
                                                                                 {
-                                                                                    sequential =
+                                                                                    check.configuration =
                                                                                         {
-                                                                                            check.configuration.sequential = "0000" ;
-                                                                                            configuration =
-                                                                                                {
-                                                                                                    ceiling = 10000 ;
-                                                                                                    directory = "/build/4654162484754277/check" ;
-                                                                                                    group = "g3684982567869237" ;
-                                                                                                } ;
+                                                                                            sequential = "0000" ;
+                                                                                            start = "9999" ;
+                                                                                        } ;
+                                                                                    configuration =
+                                                                                        {
+                                                                                            ceiling = 10000 ;
+                                                                                            directory = "/build/4654162484754277/check" ;
+                                                                                            group = "g3684982567869237" ;
                                                                                         } ;
                                                                                 }
                                                                             )
@@ -160,40 +168,37 @@
                                                                             check
                                                                         ] ;
                                                                 } ;
-                                                        in eval.config.sequential.check.output ;
-                                                description = "the defaults work" ;
+                                                        in eval.config.check.output ;
+                                                description = "rollover with overriden configuration" ;
                                                 enable = true ;
                                             }
                                         ] ;
                                     imports = [ implementation check ] ;
                                     key = "7969737463337995" ;
-                                    options.sequential =
-                                        {
-                                            checks =
-                                                lib.mkOption
-                                                    {
+                                    options.checks =
+                                        lib.mkOption
+                                            {
+                                                type =
+                                                    let
                                                         type =
-                                                            let
-                                                                type =
-                                                                    lib.types.submodule
+                                                            lib.types.submodule
+                                                                {
+                                                                    options =
                                                                         {
-                                                                            options =
-                                                                                {
-                                                                                    check = lib.mkOption { type = lib.types.package ; } ;
-                                                                                    description = lib.mkOption { type = lib.types.str ; } ;
-                                                                                    enable = lib.mkOption { type = lib.types.bool ; } ;
-                                                                                } ;
+                                                                            check = lib.mkOption { type = lib.types.package ; } ;
+                                                                            description = lib.mkOption { type = lib.types.str ; } ;
+                                                                            enable = lib.mkOption { type = lib.types.bool ; } ;
                                                                         } ;
-                                                                    in lib.types.listOf type ;
-                                                    } ;
-                                        } ;
+                                                                } ;
+                                                            in lib.types.listOf type ;
+                                            } ;
                                 } ;
                         implementation =
                             { lib , pkgs , config , ... } @module :
                                 {
                                     config =
                                         {
-                                            sequential.outputs =
+                                            outputs =
                                                 {
                                                     execute =
                                                         pkgs.writeShellApplication
@@ -201,12 +206,12 @@
                                                                 name = "sequential" ;
                                                                 runtimeEnv =
                                                                     {
-                                                                        CEILING = builtins.toString config.sequential.configuration.ceiling ;
-                                                                        DIGITS = "%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.sequential.configuration.ceiling - 1 ) ) ) }d" ;
-                                                                        COUNTER = "${ config.sequential.configuration.directory }/counter" ;
-                                                                        DIRECTORY = config.sequential.configuration.directory ;
-                                                                        GROUP = config.sequential.configuration.group ;
-                                                                        LOCK = "${ config.sequential.configuration.directory }/lock" ;
+                                                                        CEILING = builtins.toString config.configuration.ceiling ;
+                                                                        DIGITS = "%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.configuration.ceiling - 1 ) ) ) }d" ;
+                                                                        COUNTER = "${ config.configuration.directory }/counter" ;
+                                                                        DIRECTORY = config.configuration.directory ;
+                                                                        GROUP = config.configuration.group ;
+                                                                        LOCK = "${ config.configuration.directory }/lock" ;
                                                                     } ;
                                                                 runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
                                                                 text =
@@ -236,7 +241,7 @@
                                                                             readonly NEXT=$(( ( CURRENT + 1 ) % CEILING ))
                                                                             echo -n "$NEXT" > "$COUNTER"
                                                                             # shellcheck disable=SC2059
-                                                                            printf "$DIGITS" "$CURRENT"
+                                                                            printf "$DIGITS" "$NEXT"
                                                                         fi
                                                                     '' ;
                                                             } ;
@@ -246,11 +251,11 @@
                                                                 name = "sequential" ;
                                                                 runtimeEnv =
                                                                     {
-                                                                        COUNTER = "${ config.sequential.configuration.directory }/counter" ;
-                                                                        DIGITS = "%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.sequential.configuration.ceiling - 1 ) ) ) }d" ;
-                                                                        DIRECTORY = config.sequential.configuration.directory ;
-                                                                        GROUP = config.sequential.configuration.group ;
-                                                                        LOCK = "${ config.sequential.configuration.directory }/lock" ;
+                                                                        COUNTER = "${ config.configuration.directory }/counter" ;
+                                                                        DIGITS = "%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.configuration.ceiling - 1 ) ) ) }d" ;
+                                                                        DIRECTORY = config.configuration.directory ;
+                                                                        GROUP = config.configuration.group ;
+                                                                        LOCK = "${ config.configuration.directory }/lock" ;
                                                                     } ;
                                                                 runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
                                                                 text =
@@ -277,7 +282,7 @@
                                                 } ;
                                         } ;
                                     key = "1395962243989339" ;
-                                    options.sequential =
+                                    options =
                                         {
                                             configuration =
                                                 {
