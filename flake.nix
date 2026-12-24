@@ -96,7 +96,12 @@
                                     key = "8998684158796137" ;
                                     options.sequential.check =
                                         {
-                                            configuration.sequential = lib.mkOption { default = "0000000000000000" ; type = lib.types.str ; } ;
+                                            configuration =
+                                                {
+                                                    sequential = lib.mkOption { default = "0000000000000000" ; type = lib.types.str ; } ;
+                                                    start = lib.mkOption { default = null ; type = lib.types.nullOr lib.types.ints.positives ; } ;
+
+                                                } ;
                                             output =
                                                 lib.mkOption
                                                     {
@@ -145,6 +150,8 @@
                                                                                             configuration =
                                                                                                 {
                                                                                                     ceiling = 10000 ;
+                                                                                                    directory = "/build/4654162484754277/check" ;
+                                                                                                    group = "g3684982567869237" ;
                                                                                                 } ;
                                                                                         } ;
                                                                                 }
