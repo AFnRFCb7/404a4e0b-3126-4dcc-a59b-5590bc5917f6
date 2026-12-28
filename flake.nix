@@ -217,12 +217,6 @@
                                                     check =
                                                         {
                                                             directory = lib.mkOption { default = "/build/sequential/checker/${ producer }" ; type = lib.types.strMatching "/.*" ; } ;
-                                                            errors =
-                                                                {
-                                                                    arguments = lib.mkOption { default = 224 ; type = lib.types.ints.between 210 232 ; } ;
-                                                                    invocations = lib.mkOption { default = 247 ; type = lib.types.ints.between 233 255 ; } ;
-                                                                    standard-error = lib.mkOption { default = 203 ; type = lib.types.ints.between 187 209 ; } ;
-                                                                } ;
                                                             invocations =
                                                                 lib.mkOption
                                                                     {
@@ -594,12 +588,6 @@
                                                                                     options =
                                                                                         {
                                                                                             directory = lib.mkOption { type = lib.types.strMatching "/.*" ; } ;
-                                                                                            errors =
-                                                                                                {
-                                                                                                    arguments = lib.mkOption { type = lib.types.ints.between 210 232 ; } ;
-                                                                                                    invocations = lib.mkOption { type = lib.types.ints.between 233 255 ; } ;
-                                                                                                    standard-error = lib.mkOption { type = lib.types.ints.between 187 209 ; } ;
-                                                                                                } ;
                                                                                             invocations =
                                                                                                 lib.mkOption
                                                                                                     {
