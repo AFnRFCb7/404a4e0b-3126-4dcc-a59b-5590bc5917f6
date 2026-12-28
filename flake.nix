@@ -570,7 +570,7 @@
                                                                 readonly CHANNEL
                                                                 CURRENT="$( cat "$COUNTER" )" || failure 2396982287167615
                                                                 readonly CURRENT
-                                                                [[ "$CURRENT" =~ ^[0-9]+$ ]] || exit 1
+                                                                [[ "$CURRENT" =~ ^[0-9]+$ ]] || failure "current is not a nonnegative integer" "$CURRENT"
                                                                 readonly NEXT=$(( ( CURRENT + 1 ) % CEILING ))
                                                                 echo -n "$NEXT" > "$COUNTER"
                                                                 # shellcheck disable=SC2059
