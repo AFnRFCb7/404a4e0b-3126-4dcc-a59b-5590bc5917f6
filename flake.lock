@@ -1,0 +1,27 @@
+{
+  "nodes": {
+    "failure": {
+      "locked": {
+        "lastModified": 1798392905,
+        "narHash": "sha256-Owm7++3vmsvyL5HqMGFiuLYuX6LhHCwBzXa2VtuwFZo=",
+        "owner": "AFnRFCb7",
+        "repo": "7d56a962-7ec8-4735-aa54-1493714c9d1c",
+        "rev": "658f77739cf4af7a9cbd28b1d5cc4fd5cc223197",
+        "type": "github"
+      },
+      "original": {
+        "owner": "AFnRFCb7",
+        "ref": "main",
+        "repo": "7d56a962-7ec8-4735-aa54-1493714c9d1c",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "failure": "failure"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

@@ -9,302 +9,565 @@
                         check =
                             { lib , pkgs , config , ... } @module :
                                 {
-                                    config.check.output =
+                                    config.output =
                                         pkgs.testers.runNixOSTest
                                             {
                                                 name = "check" ;
                                                 nodes.local =
-                                                    { config , ... } :
+                                                    { ... } :
                                                         {
                                                             config =
-                                                                {
-                                                                    environment.systemPackages =
-                                                                        [
-                                                                            (
-                                                                                pkgs.writeShellApplication
-                                                                                    {
-                                                                                        name = "execute" ;
-                                                                                        runtimeEnv =
-                                                                                            {
-                                                                                                CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
-                                                                                                COUNTER = "${ internal.implementation.directory }/counter" ;
-                                                                                                STANDARD_OUTPUT_FILE = builtins.toFile "standard-output" internal.check.sequential ;
-                                                                                                START = if internal.check.start == null then "" else internal.check.start ;
-                                                                                            } ;
-                                                                                        runtimeInputs =
-                                                                                            [
-                                                                                                config.outputs.execute
-                                                                                                pkgs.coreutils
-                                                                                                pkgs.diffutils
-                                                                                            ] ;
-                                                                                        text =
-                                                                                            ''
-                                                                                                readonly CHECK_DIRECTORY COUNTER STANDARD_OUTPUT_FILE START
-                                                                                                mkdir --parents "$CHECK_DIRECTORY/expected"
-                                                                                                touch "$CHECK_DIRECTORY/expected/standard-error"
-                                                                                                cat "$STANDARD_OUTPUT_FILE" > "$CHECK_DIRECTORY/expected/standard-output"
-                                                                                                echo "0" > "$CHECK_DIRECTORY/expected/status"
-                                                                                                mkdir --parents "$CHECK_DIRECTORY/observed"
-                                                                                                if [[ -n "$START" ]]
-                                                                                                then
-                                                                                                    echo -e "$START" > "$COUNTER"
-                                                                                                fi
-                                                                                                if sequential > "$CHECK_DIRECTORY/observed/standard-output" 2> "$CHECK_DIRECTORY/observed/standard-error"
-                                                                                                then
-                                                                                                    echo "$?" > "$CHECK_DIRECTORY/observed/status"
-                                                                                                else
-                                                                                                    echo "$?" > "$CHECK_DIRECTORY/observed/status"
-                                                                                                fi
-                                                                                                diff --recursive --unified "$CHECK_DIRECTORY/expected" "$CHECK_DIRECTORY/observed"
-                                                                                            '' ;
-                                                                                    }
-                                                                            )
-                                                                            (
-                                                                                pkgs.writeShellApplication
-                                                                                    {
-                                                                                        name = "setup" ;
-                                                                                        runtimeEnv =
-                                                                                            {
-                                                                                                CHECK_DIRECTORY = "/build/7155994121146513/sequential" ;
-                                                                                                GROUP = internal.implementation.group ;
-                                                                                            } ;
-                                                                                        runtimeInputs = [ config.outputs.setup pkgs.coreutils ] ;
-                                                                                        text =
-                                                                                            ''
-                                                                                                readonly CHECK_DIRECTORY
-                                                                                                sequential
-                                                                                                mkdir --parents "$CHECK_DIRECTORY/expected"
-                                                                                                chgrp --recursive "$GROUP" "$CHECK_DIRECTORY"
-                                                                                                chmod --recursive g+rwX "$CHECK_DIRECTORY"
-                                                                                            '' ;
-                                                                                    }
-                                                                            )
-                                                                        ] ;
-                                                                    configuration = internal.implementation ;
-                                                                    users =
+                                                                let
+                                                                    eval =
+                                                                        lib.evalModules
+                                                                            {
+                                                                                specialArgs = { inherit pkgs ; } ;
+                                                                                modules =
+                                                                                    [
+                                                                                        checker
+                                                                                        (
+                                                                                            { ... } :
+                                                                                                {
+                                                                                                    config.inputs.check =
+                                                                                                        {
+                                                                                                            invocations =
+                                                                                                                [
+                                                                                                                    {
+                                                                                                                        arguments = config.inputs.arguments ;
+                                                                                                                        standard-error = config.inputs.standard-error ;
+                                                                                                                        standard-output = config.inputs.standard-output ;
+                                                                                                                        status = config.inputs.status ;
+                                                                                                                    }
+                                                                                                                ] ;
+                                                                                                        } ;
+                                                                                                }
+                                                                                        )
+                                                                                    ] ;
+                                                                            } ;
+                                                                    in eval.config.output
                                                                         {
-                                                                            groups.${ internal.implementation.group } = { } ;
-                                                                            users.user = { extraGroups = [ internal.implementation.group ] ; isNormalUser = true ; } ;
+                                                                            environment.systemPackages =
+                                                                                [
+                                                                                    (
+                                                                                        pkgs.writeShellApplication
+                                                                                            {
+                                                                                                name = "execute" ;
+                                                                                                runtimeEnv =
+                                                                                                    {
+                                                                                                        DIRECTORY = "/build/sequential/checker/${ producer }" ;
+                                                                                                        FAILURE = builtins.toString 246 ;
+                                                                                                    } ;
+                                                                                                runtimeInputs =
+                                                                                                    [
+                                                                                                        (
+                                                                                                            pkgs.writeShellApplication
+                                                                                                                {
+                                                                                                                    name = "setup" ;
+                                                                                                                    runtimeEnv.SEQUENTIAL = eval.config.output.directory ;
+                                                                                                                    runtimeInputs = [ pkgs.coreutils ] ;
+                                                                                                                    text = config.inputs.setup ;
+                                                                                                                }
+                                                                                                        )
+                                                                                                    ] ;
+                                                                                                text =
+                                                                                                    ''
+                                                                                                        readonly DIRECTORY FAILURE
+                                                                                                        setup
+                                                                                                        mkdir --parents "$DIRECTORY"
+                                                                                                        chmod 0777 "$DIRECTORY"
+                                                                                                        if ! su --login --command execute-use run
+                                                                                                        then
+                                                                                                            jq --null-input --arg STAGE no-failure '{ "stage" : $STAGE }' >&2
+                                                                                                            exit "$FAILURE"
+                                                                                                        elif [[ -f "$DIRECTORY/flag.jsonl" ]]
+                                                                                                        then
+                                                                                                            jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2
+                                                                                                            exit "$FAILURE"
+                                                                                                        fi
+                                                                                                    '' ;
+                                                                                            }
+                                                                                    )
+                                                                                ] ;
+                                                                            users =
+                                                                                {
+                                                                                    groups.${ eval.config.output.group } = { } ;
+                                                                                    users.user =
+                                                                                        {
+                                                                                            extraGroups = [ eval.config.output.group ] ;
+                                                                                            isNormalUser = true ;
+                                                                                            packages =
+                                                                                                [
+                                                                                                    (
+                                                                                                        pkgs.writeShellApplication
+                                                                                                            {
+                                                                                                                name = "run" ;
+                                                                                                                runtimeInputs = [ eval.config.output ] ;
+                                                                                                                text = "sequential" ;
+                                                                                                            }
+                                                                                                    )
+                                                                                                ] ;
+                                                                                        } ;
+                                                                                } ;
                                                                         } ;
                                                                 } ;
-                                                            imports = [ implementation ] ;
-                                                        } ;
-                                            testScript =
-                                                ''
-                                                    local.wait_for_unit("multi-user.target")
-                                                    local.succeed("setup")
-                                                    local.succeed("su --shell /bin/sh user --command execute")
-                                                '' ;
-                                        } ;
-                                    key = "8998684158796137" ;
-                                    options.check =
+                                                testScript =
+                                                    ''
+                                                        local.wait_for_unit("multi-user.target")
+                                                        ${ if config.inputs.mode == true then ''local.succeed("execute")'' else if config.inputs.mode == false then ''local.fail("execute")'' else "" }
+                                                    '' ;
+                                            } ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "check" ] ) ;
+                                    options =
                                         {
-                                            configuration =
+                                            inputs =
                                                 {
-                                                    sequential = lib.mkOption { default = "0000000000000001" ; type = lib.types.str ; } ;
-                                                    start = lib.mkOption { default = null ; type = lib.types.nullOr lib.types.str ; } ;
+                                                    arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                    mode = lib.mkOption { type = lib.types.nullOr lib.types.bool ; } ;
+                                                    setup = lib.mkOption { type = lib.types.str ; } ;
+                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                    standard-output = lib.mkOption { type = lib.types.str ; } ;
+                                                    status = lib.mkOption { type = lib.types.ints.between 0 255 ; } ;
                                                 } ;
-                                            output =
-                                                lib.mkOption
+                                            output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
+                                        } ;
+                                } ;
+                        checker =
+                            { config , lib , pkgs , ... } :
+                                {
+                                    config.output =
+                                        let
+                                            eval =
+                                                lib.evalModules
                                                     {
-                                                        readOnly = true ;
-                                                        type = lib.types.package ;
+                                                        specialArgs = { inherit pkgs ; } ;
+                                                        modules =
+                                                            [
+                                                                internal
+                                                                (
+                                                                    { ... } :
+                                                                        {
+                                                                            config.inputs =
+                                                                                {
+                                                                                    ceiling = config.inputs.ceiling ;
+                                                                                    check = config.inputs.check ;
+                                                                                    directory = config.inputs.directory ;
+                                                                                    group = config.inputs.group ;
+                                                                                    packages = config.inputs.packages ;
+                                                                                } ;
+                                                                        }
+                                                                )
+                                                            ] ;
                                                     } ;
+                                            in eval.config.output ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "checker" ] ) ;
+                                    options =
+                                        {
+                                            inputs =
+                                                {
+                                                    ceiling = lib.mkOption { default = 100 ; type = lib.types.ints.positive ; } ;
+                                                    check =
+                                                        {
+                                                            directory = lib.mkOption { default = "/build/sequential/checker/${ producer }" ; type = lib.types.strMatching "/.*" ; } ;
+                                                            invocations =
+                                                                let
+                                                                    type =
+                                                                        lib.types.submodule
+                                                                            {
+                                                                                arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                                                standard-error = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                                                standard-output = lib.mkOption { type = lib.types.str ; } ;
+                                                                                status = lib.mkOption { type = lib.types.ints.between 0 255 ; } ;
+                                                                            } ;
+                                                                    in
+                                                                        lib.types.addCheck
+                                                                            ( lib.types.listOf type )
+                                                                            (
+                                                                                invocations :
+                                                                                    builtins.length invocations ==
+                                                                                        builtins.length
+                                                                                            (
+                                                                                                lib.unique
+                                                                                                    (
+                                                                                                        builtins.map
+                                                                                                            (
+                                                                                                                invocation :
+                                                                                                                    {
+                                                                                                                        inherit ( invocation ) arguments ;
+                                                                                                                    }
+                                                                                                            )
+                                                                                                            invocations
+                                                                                                    )
+                                                                                            )
+                                                                            ) ;
+                                                        } ;
+                                                    directory = lib.mkOption { default = "/etc/sequential" ; type = lib.types.strMatching "/.*" ; } ;
+                                                    group = lib.mkOption { default = "sequential" ; type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
+                                                    packages =
+                                                        {
+                                                            coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
+                                                            failure =
+                                                                lib.mkOption
+                                                                    {
+                                                                        default =
+                                                                            let
+                                                                                eval =
+                                                                                    lib.evalModules
+                                                                                        {
+                                                                                            specialArgs = { inherit pkgs ; } ;
+                                                                                            modules = [ failure.checker ] ;
+                                                                                        } ;
+                                                                                in eval.config.output ;
+                                                                        type = lib.types.package ;
+                                                                    } ;
+                                                        } ;
+                                                } ;
+                                            output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
                                 } ;
                         checks =
                             { lib , pkgs , config , ... } :
                                 {
-                                    config.checks =
+                                    config.output =
                                         [
-                                            {
-                                                check =
-                                                    let
-                                                        eval =
-                                                            lib.evalModules
-                                                                {
-                                                                    specialArgs = { inherit pkgs ; } ;
-                                                                    modules =
-                                                                        [
-                                                                            implementation
-                                                                            check
-                                                                        ] ;
-                                                                } ;
-                                                        in eval.config.check.output ;
-                                                description = "the defaults work" ;
-                                                enable = true ;
-                                            }
-                                            {
-                                                check =
-                                                    let
-                                                        eval =
-                                                            lib.evalModules
-                                                                {
-                                                                    specialArgs = { inherit pkgs ; } ;
-                                                                    modules =
-                                                                        [
-                                                                            (
-                                                                                { ... } :
-                                                                                {
-                                                                                    check.configuration =
-                                                                                        {
-                                                                                            sequential = "0000" ;
-                                                                                            start = "9999" ;
-                                                                                        } ;
-                                                                                    configuration =
-                                                                                        {
-                                                                                            ceiling = 10000 ;
-                                                                                            directory = "/build/4654162484754277/check" ;
-                                                                                            group = "g3684982567869237" ;
-                                                                                        } ;
-                                                                                }
-                                                                            )
-                                                                            implementation
-                                                                            check
-                                                                        ] ;
-                                                                } ;
-                                                        in eval.config.check.output ;
-                                                description = "rollover with overriden configuration" ;
-                                                enable = true ;
-                                            }
                                         ] ;
-                                    imports = [ implementation check ] ;
-                                    key = "7969737463337995" ;
-                                    options.checks =
-                                        lib.mkOption
-                                            {
-                                                type =
-                                                    let
-                                                        type =
-                                                            lib.types.submodule
-                                                                {
-                                                                    options =
-                                                                        {
-                                                                            check = lib.mkOption { type = lib.types.package ; } ;
-                                                                            description = lib.mkOption { type = lib.types.str ; } ;
-                                                                            enable = lib.mkOption { type = lib.types.bool ; } ;
-                                                                        } ;
-                                                                } ;
-                                                            in lib.types.listOf type ;
-                                            } ;
-                                } ;
-                        implementation =
-                            { config , lib , options , pkgs , ... } @module :
-                                {
-                                    config =
-                                        {
-                                            internal =
-                                                configuration :
-                                                    {
-                                                        execute =
-                                                            pkgs.writeShellApplication
-                                                                {
-                                                                    name = "sequential" ;
-                                                                    passthru.directory = config.internal.directory ;
-                                                                    runtimeEnv =
-                                                                        {
-                                                                            CEILING = builtins.toString config.configuration.ceiling ;
-                                                                            DIGITS = "%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.configuration.ceiling - 1 ) ) ) }d" ;
-                                                                            COUNTER = "${ config.configuration.directory }/counter" ;
-                                                                            DIRECTORY = config.configuration.directory ;
-                                                                            GROUP = config.configuration.group ;
-                                                                            LOCK = "${ config.configuration.directory }/lock" ;
-                                                                            SEQUENTIAL = if configuration == null then "" else configuration.sequential ;
-                                                                        } ;
-                                                                    runtimeInputs = [ pkgs.coreutils pkgs.util-linux config.internal.packages.failure ] ;
-                                                                    text =
-                                                                        ''
-                                                                            readonly CEILING DIGITS COUNTER DIRECTORY GROUP LOCK
-                                                                            if [[ ! -d "$DIRECTORY" ]]
-                                                                            then
-                                                                                failure 5155218379356829
-                                                                            else
-                                                                                if ! touch "$LOCK" > /dev/null 2>&1
-                                                                                then
-                                                                                    echo "ERROR:  sequential has not been initialized.  $LOCK is untouchable" >&2
-                                                                                    exit 9
-                                                                                fi
-                                                                                if ! touch "$COUNTER" > /dev/null 2>&1
-                                                                                then
-                                                                                    echo "ERROR:  sequential has not been initialized. $COUNTER is untouchable" >&2
-                                                                                    exit 9
-                                                                                fi
-                                                                                exec {CHANNEL}>> "$LOCK"
-                                                                                flock -x "$CHANNEL"
-                                                                                readonly CHANNEL
-                                                                                CURRENT="$( cat "$COUNTER" )"
-                                                                                readonly CURRENT
-                                                                                [[ "$CURRENT" =~ ^[0-9]+$ ]] || exit 1
-                                                                                readonly NEXT=$(( ( CURRENT + 1 ) % CEILING ))
-                                                                                if [[ -n "$SEQUENTIAL" ]] && [[ "$NEXT" != "$SEQUENTIAL" ]]
-                                                                                then
-                                                                                    failure 5615312611356484 "$CEILING" "$CURRENT" "$DIGITS" "$NEXT" "$SEQUENTIAL"
-                                                                                fi
-                                                                                echo -n "$NEXT" > "$COUNTER"
-                                                                                # shellcheck disable=SC2059
-                                                                                printf "$DIGITS" "$NEXT"
-                                                                            fi
-                                                                        '' ;
-                                                                } ;
-                                                        setup =
-                                                            pkgs.writeShellApplication
-                                                                {
-                                                                    name = "sequential" ;
-                                                                    runtimeEnv =
-                                                                        {
-                                                                            COUNTER = "${ config.configuration.directory }/counter" ;
-                                                                            DIGITS = "%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.configuration.ceiling - 1 ) ) ) }d" ;
-                                                                            DIRECTORY = config.configuration.directory ;
-                                                                            GROUP = config.configuration.group ;
-                                                                            LOCK = "${ config.configuration.directory }/lock" ;
-                                                                            START = if configuration == null then "" else configuration.start ;
-                                                                        } ;
-                                                                    runtimeInputs = [ pkgs.coreutils pkgs.util-linux ] ;
-                                                                    text =
-                                                                        ''
-                                                                            readonly COUNTER DIGITS DIRECTORY GROUP LOCK
-                                                                            mkdir --parents "$DIRECTORY"
-                                                                            touch "$LOCK"
-                                                                            chown "root:$GROUP" "$LOCK"
-                                                                            if [[ ! -f "$COUNTER" ]]
-                                                                            then
-                                                                                # shellcheck disable=SC2059
-                                                                                printf "$DIGITS" 0 > "$COUNTER"
-                                                                            fi
-                                                                            chown "root:$GROUP" "$COUNTER"
-                                                                            chmod 0660 "$COUNTER"
-                                                                            if [[ -n "$START" ]]
-                                                                            then
-                                                                                echo -n "$START" > "$COUNTER"
-                                                                            fi
-                                                                        '' ;
-                                                                } ;
-                                                    } ;
-                                            outputs = builtins.mapAttrs ( name : value : value null ) config.internal ;
-                                        } ;
-                                    key = "1395962243989339" ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "checks" ] ) ;
                                     options =
                                         {
-                                            configuration =
+                                            output =
+                                                lib.mkOption
+                                                    {
+                                                        readOnly = true ;
+                                                        type =
+                                                            let
+                                                                type =
+                                                                    lib.types.submodule
+                                                                        {
+                                                                            options =
+                                                                                {
+                                                                                    check = lib.mkOption { type = lib.types.package ; } ;
+                                                                                    description = lib.mkOption { type = lib.types.str ; } ;
+                                                                                } ;
+                                                                        } ;
+                                                                in lib.types.listOf type ;
+                                                    } ;
+                                        } ;
+                                } ;
+                        internal =
+                            { config , lib , options , pkgs , ... } :
+                                {
+                                    config.output =
+                                        let
+                                            check =
+                                                pkgs.writeShellApplication
+                                                    {
+                                                        name = "failure" ;
+                                                        passthru =
+                                                            {
+                                                                directory = config.inputs.directory ;
+                                                                group = config.inputs.group ;
+                                                            } ;
+                                                        runtimeEnv =
+                                                            {
+                                                                ARGUMENTS_EXIT_CODE = builtins.toString config.inputs.check.errors.arguments ;
+                                                                DIRECTORY = config.inputs.check.directory ;
+                                                                INVOCATIONS_EXIT_CODE = builtins.toString config.inputs.check.errors.invocations ;
+                                                                INVOCATIONS_FILE = builtins.toFile "invocations.json" ( builtins.toJSON config.inputs.check.invocations ) ;
+                                                                PRODUCER = producer ;
+                                                                STANDARD_ERROR_EXIT_CODE = builtins.toString config.inputs.check.errors.standard-error ;
+                                                            } ;
+                                                        runtimeInputs = [ implementation config.inputs.check.packages.coreutils config.inputs.check.packages.jq ] ;
+                                                        text =
+                                                            ''
+                                                                readonly ARGUMENTS_EXIT_CODE DIRECTORY INVOCATIONS_EXIT_CODE INVOCATIONS_FILE PRODUCER STANDARD_ERROR_EXIT_CODE
+                                                                mkdir --parents "$DIRECTORY"
+                                                                cleanup ( ) {
+                                                                    EXIT_CODE="$?"
+                                                                    readonly EXIT_CODE
+                                                                    if [[ "$EXIT_CODE" != 0 ]]
+                                                                    then
+                                                                        jq \
+                                                                            --compact-output \
+                                                                            --null-input \
+                                                                            --sort-keys \
+                                                                            --argjson EXIT_CODE "$EXIT_CODE" \
+                                                                            --arg INVOCATIONS_FILE "$INVOCATIONS_FILE" \
+                                                                            --arg PRODUCER "$PRODUCER" \
+                                                                            --arg STAGE new-trap \
+                                                                            '{
+                                                                                "exit-code" : $EXIT_CODE ,
+                                                                                "invocations-file" : $INVOCATIONS_FILE ,
+                                                                                "producer" : $PRODUCER ,
+                                                                                "stage" : $STAGE
+                                                                            }' >> "$DIRECTORY/flag.jsonl"
+                                                                    fi
+                                                                    if [[ -v STATUS ]]
+                                                                    then
+                                                                        exit "$STATUS"
+                                                                    else
+                                                                        exit "$EXIT_CODE"
+                                                                    fi
+                                                                }
+                                                                trap cleanup EXIT
+                                                                ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$@" )" || exit "$ARGUMENTS_EXIT_CODE"
+                                                                readonly ARGUMENTS_JSON
+                                                                mkdir --parents "$DIRECTORY/invocations"
+                                                                INDEX=0
+                                                                while ! mkdir "$DIRECTORY/invocations/$INDEX" 2> /dev/null
+                                                                do
+                                                                    INDEX=$(( INDEX + 1 ))
+                                                                done
+                                                                readonly INDEX
+                                                                if [[ ! -t 0 ]]
+                                                                then
+                                                                    jq \
+                                                                        --compact-output \
+                                                                        --null-input \
+                                                                        --sort-keys \
+                                                                        --argjson INDEX "$INDEX" \
+                                                                        --arg INVOCATIONS_FILE "$INVOCATIONS_FILE" \
+                                                                        --arg PRODUCER "$PRODUCER" \
+                                                                        --arg STAGE standard-input \
+                                                                        '{
+                                                                            "index" : $INDEX ,
+                                                                            "invocations-file" : $INVOCATIONS_FILE ,
+                                                                            "producer" : $PRODUCER ,
+                                                                            "stage" : $STAGE
+                                                                        }' >> "$DIRECTORY/flag.jsonl"
+                                                                fi
+                                                                if failure "$@" > "$DIRECTORY/invocations/$INDEX/standard-output" 2> "$DIRECTORY/invocations/$INDEX/standard-error"
+                                                                then
+                                                                    STATUS="$?"
+                                                                    readonly STATUS
+                                                                else
+                                                                    STATUS="$?"
+                                                                    readonly STATUS
+                                                                fi
+                                                                INVOCATIONS="$( jq '.' "$INVOCATIONS_FILE" )" || exit "$INVOCATIONS_EXIT_CODE"
+                                                                readonly INVOCATIONS
+                                                                STANDARD_ERROR="$( jq '.' "$DIRECTORY/invocations/$INDEX/standard-error" )" || exit "$STANDARD_ERROR_EXIT_CODE"
+                                                                readonly STANDARD_ERROR
+                                                                if ! jq \
+                                                                    --null-input \
+                                                                    --exit-status \
+                                                                    --sort-keys \
+                                                                    --argjson ARGUMENTS "$ARGUMENTS_JSON" \
+                                                                    --argjson INVOCATIONS "$INVOCATIONS" \
+                                                                    --argjson STANDARD_ERROR "$STANDARD_ERROR" \
+                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/invocations/$INDEX/standard-output" \
+                                                                    --argjson STATUS "$STATUS" \
+                                                                    '
+                                                                        {
+                                                                            "arguments" : $ARGUMENTS ,
+                                                                            "standard-error" : $STANDARD_ERROR ,
+                                                                            "standard-output" : $STANDARD_OUTPUT ,
+                                                                            "status" : $STATUS
+                                                                        } as $observed | any($INVOCATIONS[]; . == $observed)
+                                                                    '
+                                                                then
+                                                                    jq \
+                                                                        --null-input \
+                                                                        --sort-keys \
+                                                                        --argjson ARGUMENTS "$ARGUMENTS_JSON" \
+                                                                        --argjson INDEX "$INDEX" \
+                                                                        --argjson "INVOCATIONS" "$INVOCATIONS" \
+                                                                        --arg PRODUCER "$PRODUCER" \
+                                                                        --arg STAGE main \
+                                                                        --argjson STANDARD_ERROR "$STANDARD_ERROR" \
+                                                                        --rawfile STANDARD_OUTPUT "$DIRECTORY/invocations/$INDEX/standard-output" \
+                                                                        --argjson STATUS "$STATUS" \
+                                                                        '{
+                                                                            "index" : $INDEX ,
+                                                                            "invocations" : $INVOCATIONS ,
+                                                                            "producer" : $PRODUCER ,
+                                                                            "stage" : $STAGE ,
+                                                                            "target" :
+                                                                                {
+                                                                                    "arguments" : $ARGUMENTS ,
+                                                                                    "standard-output" : $STANDARD_OUTPUT ,
+                                                                                    "standard-error" : $STANDARD_ERROR ,
+                                                                                    "status" : $STATUS
+                                                                                }
+                                                                        }' >> "$DIRECTORY/flag.jsonl"
+                                                                fi
+                                                            '' ;
+                                                    } ;
+                                            implementation =
+                                                pkgs.writeShellApplication
+                                                    {
+                                                        name = "sequential" ;
+                                                        passthru =
+                                                            {
+                                                                directory = config.inputs.directory ;
+                                                                group = config.inputs.group ;
+                                                            } ;
+                                                        runtimeEnv =
+                                                            {
+                                                                CEILING = builtins.toString config.inputs.ceiling ;
+                                                                COUNTER = "${ config.configuration.directory }/counter" ;
+                                                                DIGITS = "%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.configuration.ceiling - 1 ) ) ) }d" ;
+                                                                GROUP = config.configuration.group ;
+                                                                LOCK = "${ config.configuration.directory }/lock" ;
+                                                            } ;
+                                                        runtimeInputs = [ config.inputs.package.coreutils config.inputs.packages.failure config.inputs.packages.jq ] ;
+                                                        text =
+                                                            ''
+                                                                readonly CEILING COUNTER DIGITS GROUP LOCK
+                                                                if ! touch "$LOCK" > /dev/null 2>&1
+                                                                then
+                                                                    failure 3961295199533286 "unable to create or access lock file"
+                                                                fi
+                                                                if ! touch "$COUNTER" > /dev/null 2>&1
+                                                                then
+                                                                    failure 4716196311945475 "unable to create or access counter file"
+                                                                fi
+                                                                exec {CHANNEL}>> "$LOCK"
+                                                                flock -x "$CHANNEL"
+                                                                readonly CHANNEL
+                                                                CURRENT="$( cat "$COUNTER" )" || failure 2396982287167615
+                                                                readonly CURRENT
+                                                                [[ "$CURRENT" =~ ^[0-9]+$ ]] || exit 1
+                                                                readonly NEXT=$(( ( CURRENT + 1 ) % CEILING ))
+                                                                echo -n "$NEXT" > "$COUNTER"
+                                                                # shellcheck disable=SC2059
+                                                                printf "$DIGITS" "$NEXT"
+                                                            '' ;
+                                                    } ;
+                                            in if config.inputs.check == null then implementation else check ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "internal" ] ) ;
+                                    options =
+                                        {
+                                            inputs =
+                                                {
+                                                    ceiling = lib.mkOption { type = lib.types.ints.positive ; } ;
+                                                    check =
+                                                        lib.mkOption
+                                                            {
+                                                                type =
+                                                                    let
+                                                                        type =
+                                                                            lib.types.submodule
+                                                                                {
+                                                                                    options =
+                                                                                        {
+                                                                                            directory = lib.mkOption { type = lib.types.strMatching "/.*" ; } ;
+                                                                                            invocations =
+                                                                                                lib.mkOption
+                                                                                                    {
+                                                                                                        type =
+                                                                                                            let
+                                                                                                                type =
+                                                                                                                    lib.types.submodule
+                                                                                                                        {
+                                                                                                                            options =
+                                                                                                                                {
+                                                                                                                                    arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                                                                                                    standard-error = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                                                                                                    standard-output = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                                                    status = lib.mkOption { type = lib.types.ints.between 0 255 ; } ;
+                                                                                                                                } ;
+                                                                                                                        } ;
+                                                                                                                in
+                                                                                                                    lib.types.addCheck
+                                                                                                                        ( lib.types.listOf type )
+                                                                                                                        (
+                                                                                                                            invocations :
+                                                                                                                                builtins.length invocations ==
+                                                                                                                                    builtins.length
+                                                                                                                                        (
+                                                                                                                                            lib.unique
+                                                                                                                                                (
+                                                                                                                                                    builtins.map
+                                                                                                                                                        (
+                                                                                                                                                            invocation :
+                                                                                                                                                                {
+                                                                                                                                                                    inherit ( invocation ) arguments ;
+                                                                                                                                                                }
+                                                                                                                                                        )
+                                                                                                                                                        invocations
+                                                                                                                                                )
+                                                                                                                                        )
+                                                                                                                        ) ;
+                                                                                                    } ;
+                                                                                        } ;
+                                                                                } ;
+                                                                        in lib.types.nullOr type ;
+                                                            } ;
+                                                    directory = lib.mkOption { type = lib.types.strMatching "/.*" ; } ;
+                                                    group = lib.mkOption { type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
+                                                    packages =
+                                                        {
+                                                            coreutils = lib.mkOption { type = lib.types.package ; } ;
+                                                            failure = lib.mkOption { type = lib.types.package ; } ;
+                                                        } ;
+                                                } ;
+                                            output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
+                                        } ;
+                                } ;
+                        producer = "sequential" ;
+                        user =
+                            { config , lib , pkgs , ... } :
+                                {
+                                    config.output =
+                                        let
+                                            eval =
+                                                lib.evalModules
+                                                    {
+                                                        specialArgs = { inherit pkgs ; } ;
+                                                        modules =
+                                                            [
+                                                                internal
+                                                                (
+                                                                    { ... } :
+                                                                        {
+                                                                            config.inputs =
+                                                                                {
+                                                                                    ceiling = config.inputs.ceiling ;
+                                                                                    check = null ;
+                                                                                    directory = config.inputs.directory ;
+                                                                                    group = config.inputs.group ;
+                                                                                    packages = config.inputs.packages ;
+                                                                                } ;
+                                                                        }
+                                                                )
+                                                            ] ;
+                                                    } ;
+                                            in eval.config.output ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "internal" ] ) ;
+                                    options =
+                                        {
+                                            inputs =
                                                 {
                                                     ceiling = lib.mkOption { default = 10000000000000000 ; type = lib.types.ints.positive ; } ;
                                                     directory = lib.mkOption { default = "/etc/sequential" ; type = lib.types.strMatching "/.*" ; } ;
                                                     group = lib.mkOption { default = "sequential" ; type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
-                                                    packages.failure = lib.mkOption { default = failure.implementation ; type = lib.types.package ; } ;
+                                                    packages =
+                                                        {
+                                                            coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
+                                                            failure =
+                                                                lib.mkOption
+                                                                    {
+                                                                        default =
+                                                                            let
+                                                                                eval =
+                                                                                    lib.evalModules
+                                                                                        {
+                                                                                            specialArgs = { inherit pkgs ; } ;
+                                                                                            modules = [ failure.user ] ;
+                                                                                        } ;
+                                                                                in eval.config.output ;
+                                                                        type = lib.types.package ;
+                                                                    } ;
+                                                        } ;
                                                 } ;
-                                            internal = builtins.mapAttrs ( name : option : ( builtins.removeAttrs option [ "default" ] ) // { readOnly = true ; type = lib.types.functionTo option.type ; } ) options.outputs ;
-                                            outputs =
-                                                {
-                                                    execute = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
-                                                    setup = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
-                                                } ;
+                                            output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
                                 } ;
                         in
                             {
                                 check = check ;
+                                checker = checker ;
                                 checks = checks ;
-                                implementation = implementation ;
+                                user = user ;
                             } ;
             } ;
 }
