@@ -121,13 +121,13 @@
                                                                                                                             DIRECTORY = directory ;
                                                                                                                             FAILURE = builtins.toString 246 ;
                                                                                                                         } ;
-                                                                                                                    runtimeInputs = [ eval.checker.config.output pkgs.jq ] ;
+                                                                                                                    runtimeInputs = [ eval.checker.config.output eval.failure.config.output pkgs.jq ] ;
                                                                                                                     text =
                                                                                                                         let
                                                                                                                             generator =
                                                                                                                                 index :
                                                                                                                                     ''
-                                                                                                                                        if ! sequential "${ builtins.toString index }" ; then jq --null-input --arg STAGE yes-failure '{ "stage" : $STAGE }' >&2 ; exit "$FAILURE" ; elif [[ -f "$DIRECTORY/flag.jsonl" ]] ; then jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2 ; fi
+                                                                                                                                        if ! sequential "${ builtins.toString index }" ; then failure 6756941946521521 ${ builtins.toString index } ; elif [[ -f "$DIRECTORY/flag.jsonl" ]] ; then jq --slurp '.' "$DIRECTORY/flag.jsonl" >&2 ; failure 6915769117429964 ${ builtins.toString index } ; fi
                                                                                                                                     '' ;
                                                                                                                             in
                                                                                                                                 ''
@@ -347,7 +347,7 @@
                                                                                     {
                                                                                         config.inputs =
                                                                                             {
-                                                                                                check = [ "9999" "0000" ] ;
+                                                                                                check = [ "99" "00" ] ;
                                                                                                 setup =
                                                                                                     ''
                                                                                                         readonly SEQUENTIAL_DIRECTORY SEQUENTIAL_GROUP
@@ -360,7 +360,7 @@
                                                                                                         done
                                                                                                         chmod o+x /
                                                                                                         touch "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
-                                                                                                        echo 9998 > "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        echo 98 > "$SEQUENTIAL_DIRECTORY/counter"
                                                                                                         chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
                                                                                                         chmod g+rw "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
                                                                                                     '' ;
@@ -488,7 +488,7 @@
                                                                 then
                                                                     STANDARD_ERROR="$( jq '.' "$DIRECTORY/invocations/$INDEX/standard-error" )" || failure 3245979967345232 "$DIRECTORY/invocations/$INDEX/standard-error"
                                                                 else
-                                                                    STANDARD_ERROR=""
+                                                                    STANDARD_ERROR='""'
                                                                 fi
                                                                 readonly STANDARD_ERROR
                                                                 if ! jq \
