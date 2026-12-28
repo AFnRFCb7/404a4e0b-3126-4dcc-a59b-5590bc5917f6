@@ -20,43 +20,52 @@
                                                                 let
                                                                     directory = "/build/sequential/checker/${ producer }" ;
                                                                     eval =
-                                                                        lib.evalModules
-                                                                            {
-                                                                                specialArgs = { inherit pkgs ; } ;
-                                                                                modules =
-                                                                                    [
-                                                                                        checker
-                                                                                        (
-                                                                                            { ... } :
-                                                                                                {
-                                                                                                    config.inputs.check =
+                                                                        {
+                                                                            checker =
+                                                                                lib.evalModules
+                                                                                    {
+                                                                                        specialArgs = { inherit pkgs ; } ;
+                                                                                        modules =
+                                                                                            [
+                                                                                                checker
+                                                                                                (
+                                                                                                    { ... } :
                                                                                                         {
-                                                                                                            invocations =
-                                                                                                                if config.inputs.check == null then [ ]
-                                                                                                                else if builtins.typeOf config.inputs.check == "list" then
-                                                                                                                    let
-                                                                                                                        generator =
-                                                                                                                            index :
+                                                                                                            config.inputs.check =
+                                                                                                                {
+                                                                                                                    invocations =
+                                                                                                                        if config.inputs.check == null then [ ]
+                                                                                                                        else if builtins.typeOf config.inputs.check == "list" then
+                                                                                                                            let
+                                                                                                                                generator =
+                                                                                                                                    index :
+                                                                                                                                        {
+                                                                                                                                            arguments = [ ( builtins.toString index ) ] ;
+                                                                                                                                            standard-error = "" ;
+                                                                                                                                            standard-output = builtins.elemAt config.inputs.check index ;
+                                                                                                                                            status = 0 ;
+                                                                                                                                        } ;
+                                                                                                                                in builtins.genList generator ( builtins.length config.inputs.check )
+                                                                                                                        else
+                                                                                                                            [
                                                                                                                                 {
-                                                                                                                                    arguments = [ ( builtins.toString index ) ] ;
-                                                                                                                                    standard-error = "" ;
-                                                                                                                                    standard-output = builtins.elemAt config.inputs.check index ;
-                                                                                                                                    status = 0 ;
-                                                                                                                                } ;
-                                                                                                                        in builtins.genList generator ( builtins.length config.inputs.check )
-                                                                                                                else
-                                                                                                                    [
-                                                                                                                        {
-                                                                                                                            arguments = [ ] ;
-                                                                                                                            standard-error = config.inputs.check ;
-                                                                                                                            standard-output = "" ;
-                                                                                                                            status = 99 ;
-                                                                                                                        }
-                                                                                                                    ] ;
-                                                                                                        } ;
-                                                                                                }
-                                                                                        )
-                                                                                    ] ;
+                                                                                                                                    arguments = [ ] ;
+                                                                                                                                    standard-error = config.inputs.check ;
+                                                                                                                                    standard-output = "" ;
+                                                                                                                                    status = 99 ;
+                                                                                                                                }
+                                                                                                                            ] ;
+                                                                                                                } ;
+                                                                                                        }
+                                                                                                )
+                                                                                            ] ;
+                                                                                    } ;
+                                                                                failure =
+                                                                                    lib.evalModules
+                                                                                        {
+                                                                                            specialArgs = { inherit pkgs ; } ;
+                                                                                            modules = [ failure.lib.implementation ] ;
+                                                                                        } ;
                                                                             } ;
                                                                     in
                                                                         {
@@ -75,8 +84,8 @@
                                                                                                                     name = "setup" ;
                                                                                                                     runtimeEnv =
                                                                                                                         {
-                                                                                                                            SEQUENTIAL_DIRECTORY = eval.config.output.directory ;
-                                                                                                                            SEQUENTIAL_GROUP = eval.config.output.group ;
+                                                                                                                            SEQUENTIAL_DIRECTORY = eval.checker.config.output.directory ;
+                                                                                                                            SEQUENTIAL_GROUP = eval.checker.config.output.group ;
                                                                                                                         } ;
                                                                                                                     runtimeInputs = [ pkgs.coreutils ] ;
                                                                                                                     text = config.inputs.setup ;
@@ -95,10 +104,10 @@
                                                                                 ] ;
                                                                             users =
                                                                                 {
-                                                                                    groups.${ eval.config.output.group } = { } ;
+                                                                                    groups.${ eval.checker.config.output.group } = { } ;
                                                                                     users.user =
                                                                                         {
-                                                                                            extraGroups = [ eval.config.output.group ] ;
+                                                                                            extraGroups = [ eval.checker.config.output.group ] ;
                                                                                             isNormalUser = true ;
                                                                                             packages =
                                                                                                 [
@@ -112,7 +121,7 @@
                                                                                                                             DIRECTORY = directory ;
                                                                                                                             FAILURE = builtins.toString 246 ;
                                                                                                                         } ;
-                                                                                                                    runtimeInputs = [ eval.config.output pkgs.jq ] ;
+                                                                                                                    runtimeInputs = [ eval.checker.config.output pkgs.jq ] ;
                                                                                                                     text =
                                                                                                                         let
                                                                                                                             generator =
@@ -141,18 +150,16 @@
                                                                                                                             DIRECTORY = directory ;
                                                                                                                             FAILURE = builtins.toString 246 ;
                                                                                                                         } ;
-                                                                                                                    runtimeInputs = [ eval.config.output pkgs.jq ] ;
+                                                                                                                    runtimeInputs = [ eval.checker.config.output pkgs.jq eval.failure.output ] ;
                                                                                                                     text =
                                                                                                                         ''
                                                                                                                             readonly DIRECTORY FAILURE
                                                                                                                             if sequential
                                                                                                                             then
-                                                                                                                                jq --null-input --arg STAGE no-failure '{ "stage" : $STAGE }' >&2
-                                                                                                                                exit "$FAILURE"
+                                                                                                                                jq --null-input --arg STAGE no-failure '{ "stage" : $STAGE }' | failure 1375661465585217
                                                                                                                             elif [[ -f "$DIRECTORY/flag.jsonl" ]]
                                                                                                                             then
-                                                                                                                                jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2
-                                                                                                                                exit "$FAILURE"
+                                                                                                                                jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" | failure 9339914563122561
                                                                                                                             fi
                                                                                                                         '' ;
                                                                                                                 }
