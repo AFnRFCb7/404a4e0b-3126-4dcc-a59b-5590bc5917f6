@@ -264,6 +264,20 @@
                                                             packages =
                                                                 {
                                                                     coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
+                                                                    failure =
+                                                                        lib.mkOption
+                                                                            {
+                                                                                default =
+                                                                                    let
+                                                                                        eval =
+                                                                                            lib.evalModules
+                                                                                                {
+                                                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                                                    modules = [ failure.lib.user ] ;
+                                                                                                } ;
+                                                                                        in eval.config.output ;
+                                                                                type = lib.types.package ;
+                                                                            } ;
                                                                     jq = lib.mkOption { default = pkgs.jq ; type = lib.types.package ; } ;
                                                                 } ;
                                                         } ;
@@ -403,7 +417,7 @@
                                                                 PRODUCER = producer ;
                                                                 STANDARD_ERROR_EXIT_CODE = builtins.toString config.inputs.check.errors.standard-error ;
                                                             } ;
-                                                        runtimeInputs = [ implementation config.inputs.check.packages.coreutils config.inputs.check.packages.jq ] ;
+                                                        runtimeInputs = [ implementation config.inputs.check.packages.coreutils config.inputs.check.packages.failure config.inputs.check.packages.jq ] ;
                                                         text =
                                                             ''
                                                                 readonly ARGUMENTS_EXIT_CODE DIRECTORY INVOCATIONS_EXIT_CODE INVOCATIONS_FILE PRODUCER STANDARD_ERROR_EXIT_CODE
@@ -630,6 +644,7 @@
                                                                                             packages =
                                                                                                 {
                                                                                                     coreutils = lib.mkOption { type = lib.types.package ; } ;
+                                                                                                    failure = lib.mkOption { type = lib.types.package ; } ;
                                                                                                     jq = lib.mkOption { type = lib.types.package ; } ;
                                                                                                 } ;
                                                                                         } ;
