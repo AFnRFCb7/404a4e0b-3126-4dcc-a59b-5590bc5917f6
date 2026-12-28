@@ -488,7 +488,7 @@
                                                                 readonly INVOCATIONS
                                                                 if [[ -s "$DIRECTORY/invocations/$INDEX/standard-error" ]]
                                                                 then
-                                                                    STANDARD_ERROR="$( jq '.' "$DIRECTORY/invocations/$INDEX/standard-error" )" || exit "$STANDARD_ERROR_EXIT_CODE"
+                                                                    STANDARD_ERROR="$( jq '.' "$DIRECTORY/invocations/$INDEX/standard-error" )" || failure 3245979967345232 "$DIRECTORY/invocations/$INDEX/standard-error"
                                                                 else
                                                                     STANDARD_ERROR=""
                                                                 fi
