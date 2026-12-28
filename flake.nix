@@ -98,7 +98,7 @@
                                                                                                                         DIRECTORY = directory ;
                                                                                                                         FAILURE = builtins.toString 246 ;
                                                                                                                     } ;
-                                                                                                                runtimeInputs = [ eval.config.output ] ;
+                                                                                                                runtimeInputs = [ eval.config.output pkgs.jq ] ;
                                                                                                                 text =
                                                                                                                     ''
                                                                                                                         readonly DIRECTORY FAILURE
