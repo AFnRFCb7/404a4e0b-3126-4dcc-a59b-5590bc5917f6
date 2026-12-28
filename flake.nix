@@ -450,9 +450,9 @@
                                                                 trap cleanup EXIT
                                                                 ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$@" )" || failure 5769847123637168
                                                                 readonly ARGUMENTS_JSON
-                                                                mkdir --parents "$DIRECTORY/invocations"
+                                                                mkdir --parents "$DIRECTORY/unique/sequential"
                                                                 INDEX=0
-                                                                while ! mkdir "$DIRECTORY/invocations/$INDEX" 2> /dev/null
+                                                                while ! mkdir "$DIRECTORY/unique/sequential/$INDEX" 2> /dev/null
                                                                 do
                                                                     INDEX=$(( INDEX + 1 ))
                                                                 done
@@ -474,7 +474,7 @@
                                                                             "stage" : $STAGE
                                                                         }' >> "$DIRECTORY/flag.jsonl"
                                                                 fi
-                                                                if sequential "$@" > "$DIRECTORY/invocations/$INDEX/standard-output" 2> "$DIRECTORY/invocations/$INDEX/standard-error"
+                                                                if sequential "$@" > "$DIRECTORY/unique/sequential/$INDEX/standard-output" 2> "$DIRECTORY/unique/sequential/$INDEX/standard-error"
                                                                 then
                                                                     STATUS="$?"
                                                                     readonly STATUS
@@ -484,9 +484,9 @@
                                                                 fi
                                                                 INVOCATIONS="$( jq '.' "$INVOCATIONS_FILE" )" || failure 6973372642534576 "$INVOCATIONS_FILE"
                                                                 readonly INVOCATIONS
-                                                                if [[ -s "$DIRECTORY/invocations/$INDEX/standard-error" ]]
+                                                                if [[ -s "$DIRECTORY/unique/sequential/$INDEX/standard-error" ]]
                                                                 then
-                                                                    STANDARD_ERROR="$( jq '.' "$DIRECTORY/invocations/$INDEX/standard-error" )" || failure 3245979967345232 "$DIRECTORY/invocations/$INDEX/standard-error"
+                                                                    STANDARD_ERROR="$( jq '.' "$DIRECTORY/unique/sequential/$INDEX/standard-error" )" || failure 3245979967345232 "$DIRECTORY/unique/sequential/$INDEX/standard-error"
                                                                 else
                                                                     STANDARD_ERROR='""'
                                                                 fi
@@ -498,7 +498,7 @@
                                                                     --argjson ARGUMENTS "$ARGUMENTS_JSON" \
                                                                     --argjson INVOCATIONS "$INVOCATIONS" \
                                                                     --argjson STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/invocations/$INDEX/standard-output" \
+                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/sequential/$INDEX/standard-output" \
                                                                     --argjson STATUS "$STATUS" \
                                                                     '
                                                                         {
@@ -518,7 +518,7 @@
                                                                         --arg PRODUCER "$PRODUCER" \
                                                                         --arg STAGE main \
                                                                         --argjson STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                        --rawfile STANDARD_OUTPUT "$DIRECTORY/invocations/$INDEX/standard-output" \
+                                                                        --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/sequential/$INDEX/standard-output" \
                                                                         --argjson STATUS "$STATUS" \
                                                                         '{
                                                                             "index" : $INDEX ,
