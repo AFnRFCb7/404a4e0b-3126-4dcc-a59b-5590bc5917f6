@@ -484,7 +484,7 @@
                                                                     STATUS="$?"
                                                                     readonly STATUS
                                                                 fi
-                                                                INVOCATIONS="$( jq '.' "$INVOCATIONS_FILE" )" || exit "$INVOCATIONS_EXIT_CODE"
+                                                                INVOCATIONS="$( jq '.' "$INVOCATIONS_FILE" )" || failure 6973372642534576 "$INVOCATIONS_FILE"
                                                                 readonly INVOCATIONS
                                                                 if [[ -s "$DIRECTORY/invocations/$INDEX/standard-error" ]]
                                                                 then
