@@ -32,14 +32,27 @@
                                                                                                     config.inputs.check =
                                                                                                         {
                                                                                                             invocations =
-                                                                                                                [
-                                                                                                                    {
-                                                                                                                        arguments = config.inputs.arguments ;
-                                                                                                                        standard-error = config.inputs.standard-error ;
-                                                                                                                        standard-output = config.inputs.standard-output ;
-                                                                                                                        status = config.inputs.status ;
-                                                                                                                    }
-                                                                                                                ] ;
+                                                                                                                if config.inputs.check == null then [ ]
+                                                                                                                else if builtins.typeOf config.inputs.check == "list" then
+                                                                                                                    let
+                                                                                                                        generator =
+                                                                                                                            index :
+                                                                                                                                {
+                                                                                                                                    arguments = [ ( builtins.toString index ) ] ;
+                                                                                                                                    standard-error = "" ;
+                                                                                                                                    standard-output = builtins.elemAt config.inputs.check index ;
+                                                                                                                                    status = 0 ;
+                                                                                                                                } ;
+                                                                                                                        in builtins.genList generator ( builtins.length config.inputs.check )
+                                                                                                                else
+                                                                                                                    [
+                                                                                                                        {
+                                                                                                                            arguments = [ ] ;
+                                                                                                                            standard-error = config.inputs.check ;
+                                                                                                                            standard-output = "" ;
+                                                                                                                            status = 99 ;
+                                                                                                                        }
+                                                                                                                    ] ;
                                                                                                         } ;
                                                                                                 }
                                                                                         )
@@ -90,29 +103,59 @@
                                                                                             packages =
                                                                                                 [
                                                                                                     (
-                                                                                                        pkgs.writeShellApplication
-                                                                                                            {
-                                                                                                                name = "run" ;
-                                                                                                                runtimeEnv =
-                                                                                                                    {
-                                                                                                                        DIRECTORY = directory ;
-                                                                                                                        FAILURE = builtins.toString 246 ;
-                                                                                                                    } ;
-                                                                                                                runtimeInputs = [ eval.config.output pkgs.jq ] ;
-                                                                                                                text =
-                                                                                                                    ''
-                                                                                                                        readonly DIRECTORY FAILURE
-                                                                                                                        if sequential
-                                                                                                                        then
-                                                                                                                            jq --null-input --arg STAGE yes-failure '{ "stage" : $STAGE }' >&2
-                                                                                                                            exit "$FAILURE"
-                                                                                                                        elif [[ -f "$DIRECTORY/flag.jsonl" ]]
-                                                                                                                        then
-                                                                                                                            jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2
-                                                                                                                            exit "$FAILURE"
-                                                                                                                        fi
-                                                                                                                    '' ;
-                                                                                                            }
+                                                                                                        if builtins.typeOf config.inputs.check == "list" then
+                                                                                                            pkgs.writeShellApplication
+                                                                                                                {
+                                                                                                                    name = "run" ;
+                                                                                                                    runtimeEnv =
+                                                                                                                        {
+                                                                                                                            DIRECTORY = directory ;
+                                                                                                                            FAILURE = builtins.toString 246 ;
+                                                                                                                        } ;
+                                                                                                                    runtimeInputs = [ eval.config.output pkgs.jq ] ;
+                                                                                                                    text =
+                                                                                                                        let
+                                                                                                                            generator =
+                                                                                                                                index :
+                                                                                                                                    ''
+                                                                                                                                        if ! sequential "${ builtins.toString index }" ; then jq --null-input --arg STAGE yes-failure '{ "stage" : $STAGE }' >&2 ; exit "$FAILURE" ; elif [[ -f "$DIRECTORY/flag.jsonl" ]] ; then jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2 ; fi
+                                                                                                                                    '' ;
+                                                                                                                            in
+                                                                                                                                ''
+                                                                                                                                    readonly DIRECTORY FAILURE
+                                                                                                                                    ${ builtins.concatStringsSep "\n" ( builtins.genList generator ( builtins.length config.inputs.check ) ) }
+                                                                                                                                '' ;
+                                                                                                                }
+                                                                                                        else if builtins.typeOf config.inputs.check == "null" then
+                                                                                                            pkgs.writeShellApplication
+                                                                                                                {
+                                                                                                                    name = "run" ;
+                                                                                                                    text = "" ;
+                                                                                                                }
+                                                                                                        else
+                                                                                                            pkgs.writeShellApplication
+                                                                                                                {
+                                                                                                                    name = "run" ;
+                                                                                                                    runtimeEnv =
+                                                                                                                        {
+                                                                                                                            DIRECTORY = directory ;
+                                                                                                                            FAILURE = builtins.toString 246 ;
+                                                                                                                        } ;
+                                                                                                                    runtimeInputs = [ eval.config.output pkgs.jq ] ;
+                                                                                                                    text =
+                                                                                                                        ''
+                                                                                                                            readonly DIRECTORY FAILURE
+                                                                                                                            if sequential
+                                                                                                                            then
+                                                                                                                                jq --null-input --arg STAGE no-failure '{ "stage" : $STAGE }' >&2
+                                                                                                                                exit "$FAILURE"
+                                                                                                                            elif [[ -f "$DIRECTORY/flag.jsonl" ]]
+                                                                                                                            then
+                                                                                                                                jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2
+                                                                                                                                exit "$FAILURE"
+                                                                                                                            fi
+                                                                                                                        '' ;
+                                                                                                                }
                                                                                                     )
                                                                                                 ] ;
                                                                                         } ;
@@ -123,7 +166,7 @@
                                                     ''
                                                         local.wait_for_unit("multi-user.target")
                                                         local.succeed("setup")
-                                                        ${ if config.inputs.mode == true then ''local.succeed("su --login user --command run")'' else if config.inputs.mode == false then ''local.fail("su --login user --command run")'' else "" }
+                                                        local.succeed("su --login user --command run")
                                                     '' ;
                                             } ;
                                     key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "check" ] ) ;
@@ -131,12 +174,8 @@
                                         {
                                             inputs =
                                                 {
-                                                    arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                    mode = lib.mkOption { type = lib.types.nullOr lib.types.bool ; } ;
+                                                    check = lib.mkOption { type = lib.types.oneOf [ ( lib.types.listOf lib.types.str ) lib.types.str lib.types.null ] ; } ;
                                                     setup = lib.mkOption { type = lib.types.str ; } ;
-                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
-                                                    standard-output = lib.mkOption { type = lib.types.str ; } ;
-                                                    status = lib.mkOption { type = lib.types.ints.between 0 255 ; } ;
                                                 } ;
                                             output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
@@ -293,8 +332,7 @@
                                                                                     {
                                                                                         config.inputs =
                                                                                             {
-                                                                                                arguments = [ "7458479255776655" "8589615251467148" ] ;
-                                                                                                mode = true ;
+                                                                                                check = [ "9999" "0000" ] ;
                                                                                                 setup =
                                                                                                     ''
                                                                                                         readonly SEQUENTIAL_DIRECTORY SEQUENTIAL_GROUP
@@ -307,12 +345,10 @@
                                                                                                         done
                                                                                                         chmod o+x /
                                                                                                         touch "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        echo 9998 > "$SEQUENTIAL_DIRECTORY/counter"
                                                                                                         chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
                                                                                                         chmod g+rw "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
                                                                                                     '' ;
-                                                                                               standard-error = "" ;
-                                                                                               standard-output = "0001" ;
-                                                                                               status = 0 ;
                                                                                             } ;
                                                                                     }
                                                                             )
@@ -352,7 +388,7 @@
                                             check =
                                                 pkgs.writeShellApplication
                                                     {
-                                                        name = "failure" ;
+                                                        name = "sequential" ;
                                                         passthru =
                                                             {
                                                                 directory = config.inputs.directory ;
