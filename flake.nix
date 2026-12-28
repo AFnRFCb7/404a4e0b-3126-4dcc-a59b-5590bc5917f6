@@ -462,7 +462,7 @@
                                                                             "stage" : $STAGE
                                                                         }' >> "$DIRECTORY/flag.jsonl"
                                                                 fi
-                                                                if failure "$@" > "$DIRECTORY/invocations/$INDEX/standard-output" 2> "$DIRECTORY/invocations/$INDEX/standard-error"
+                                                                if sequential "$@" > "$DIRECTORY/invocations/$INDEX/standard-output" 2> "$DIRECTORY/invocations/$INDEX/standard-error"
                                                                 then
                                                                     STATUS="$?"
                                                                     readonly STATUS
@@ -472,7 +472,12 @@
                                                                 fi
                                                                 INVOCATIONS="$( jq '.' "$INVOCATIONS_FILE" )" || exit "$INVOCATIONS_EXIT_CODE"
                                                                 readonly INVOCATIONS
-                                                                STANDARD_ERROR="$( jq '.' "$DIRECTORY/invocations/$INDEX/standard-error" )" || exit "$STANDARD_ERROR_EXIT_CODE"
+                                                                if [[ -s "$DIRECTORY/invocations/$INDEX/standard-error" ]]
+                                                                then
+                                                                    STANDARD_ERROR="$( jq '.' "$DIRECTORY/invocations/$INDEX/standard-error" )" || exit "$STANDARD_ERROR_EXIT_CODE"
+                                                                else
+                                                                    STANDARD_ERROR=""
+                                                                fi
                                                                 readonly STANDARD_ERROR
                                                                 if ! jq \
                                                                     --null-input \
