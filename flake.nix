@@ -446,7 +446,7 @@
                                                                     then
                                                                         exit "$STATUS"
                                                                     else
-                                                                        exit "$EXIT_CODE"
+                                                                        failure 6359351679564492 "unexpected failure in serialization checker" "$EXIT_CODE"
                                                                     fi
                                                                 }
                                                                 trap cleanup EXIT
