@@ -44,7 +44,7 @@
                                                                                         )
                                                                                     ] ;
                                                                             } ;
-                                                                    in eval.config.output
+                                                                    in
                                                                         {
                                                                             environment.systemPackages =
                                                                                 [
@@ -59,11 +59,16 @@
                                                                                                     } ;
                                                                                                 runtimeInputs =
                                                                                                     [
+                                                                                                        pkgs.jq
                                                                                                         (
                                                                                                             pkgs.writeShellApplication
                                                                                                                 {
                                                                                                                     name = "setup" ;
-                                                                                                                    runtimeEnv.SEQUENTIAL = eval.config.output.directory ;
+                                                                                                                    runtimeEnv =
+                                                                                                                        {
+                                                                                                                            SEQUENTIAL_DIRECTORY = eval.config.output.directory ;
+                                                                                                                            SEQUENTIAL_GROUP = eval.config.output.group ;
+                                                                                                                        } ;
                                                                                                                     runtimeInputs = [ pkgs.coreutils ] ;
                                                                                                                     text = config.inputs.setup ;
                                                                                                                 }
@@ -75,7 +80,7 @@
                                                                                                         setup
                                                                                                         mkdir --parents "$DIRECTORY"
                                                                                                         chmod 0777 "$DIRECTORY"
-                                                                                                        if ! su --login --command execute-use run
+                                                                                                        if su --login user --command run
                                                                                                         then
                                                                                                             jq --null-input --arg STAGE no-failure '{ "stage" : $STAGE }' >&2
                                                                                                             exit "$FAILURE"
@@ -168,37 +173,55 @@
                                                     check =
                                                         {
                                                             directory = lib.mkOption { default = "/build/sequential/checker/${ producer }" ; type = lib.types.strMatching "/.*" ; } ;
+                                                            errors =
+                                                                {
+                                                                    arguments = lib.mkOption { default = 224 ; type = lib.types.ints.between 210 232 ; } ;
+                                                                    invocations = lib.mkOption { default = 247 ; type = lib.types.ints.between 233 255 ; } ;
+                                                                    standard-error = lib.mkOption { default = 203 ; type = lib.types.ints.between 187 209 ; } ;
+                                                                } ;
                                                             invocations =
-                                                                let
-                                                                    type =
-                                                                        lib.types.submodule
-                                                                            {
-                                                                                arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                standard-error = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                standard-output = lib.mkOption { type = lib.types.str ; } ;
-                                                                                status = lib.mkOption { type = lib.types.ints.between 0 255 ; } ;
-                                                                            } ;
-                                                                    in
-                                                                        lib.types.addCheck
-                                                                            ( lib.types.listOf type )
-                                                                            (
-                                                                                invocations :
-                                                                                    builtins.length invocations ==
-                                                                                        builtins.length
-                                                                                            (
-                                                                                                lib.unique
-                                                                                                    (
-                                                                                                        builtins.map
-                                                                                                            (
-                                                                                                                invocation :
-                                                                                                                    {
-                                                                                                                        inherit ( invocation ) arguments ;
-                                                                                                                    }
-                                                                                                            )
-                                                                                                            invocations
-                                                                                                    )
-                                                                                            )
-                                                                            ) ;
+                                                                lib.mkOption
+                                                                    {
+                                                                        type =
+                                                                            let
+                                                                                type =
+                                                                                    lib.types.submodule
+                                                                                        {
+                                                                                            options =
+                                                                                                {
+                                                                                                    arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                    standard-output = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                    status = lib.mkOption { type = lib.types.ints.between 0 255 ; } ;
+                                                                                                } ;
+                                                                                        } ;
+                                                                                in
+                                                                                    lib.types.addCheck
+                                                                                        ( lib.types.listOf type )
+                                                                                        (
+                                                                                            invocations :
+                                                                                                builtins.length invocations ==
+                                                                                                    builtins.length
+                                                                                                        (
+                                                                                                            lib.unique
+                                                                                                                (
+                                                                                                                    builtins.map
+                                                                                                                        (
+                                                                                                                            invocation :
+                                                                                                                                {
+                                                                                                                                    inherit ( invocation ) arguments ;
+                                                                                                                                }
+                                                                                                                        )
+                                                                                                                        invocations
+                                                                                                                )
+                                                                                                        )
+                                                                                        ) ;
+                                                                    } ;
+                                                            packages =
+                                                                {
+                                                                    coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
+                                                                    jq = lib.mkOption { default = pkgs.jq ; type = lib.types.package ; } ;
+                                                                } ;
                                                         } ;
                                                     directory = lib.mkOption { default = "/etc/sequential" ; type = lib.types.strMatching "/.*" ; } ;
                                                     group = lib.mkOption { default = "sequential" ; type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
@@ -214,7 +237,28 @@
                                                                                     lib.evalModules
                                                                                         {
                                                                                             specialArgs = { inherit pkgs ; } ;
-                                                                                            modules = [ failure.checker ] ;
+                                                                                            modules =
+                                                                                                [
+                                                                                                    failure.lib.checker
+                                                                                                    (
+                                                                                                        { ... } :
+                                                                                                            {
+                                                                                                                config.inputs.check.invocations =
+                                                                                                                    [
+                                                                                                                        {
+                                                                                                                            arguments = [ "3961295199533286" "unable to create or access lock file" ] ;
+                                                                                                                            standard-error = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
+                                                                                                                            standard-input = null ;
+                                                                                                                        }
+                                                                                                                        {
+                                                                                                                            arguments = [ "4716196311945475" "unable to create or access counter file" ] ;
+                                                                                                                            standard-error = builtins.toJSON { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
+                                                                                                                            standard-input = null ;
+                                                                                                                        }
+                                                                                                                    ] ;
+                                                                                                            }
+                                                                                                    )
+                                                                                                ] ;
                                                                                         } ;
                                                                                 in eval.config.output ;
                                                                         type = lib.types.package ;
@@ -229,6 +273,49 @@
                                 {
                                     config.output =
                                         [
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            check
+                                                                            (
+                                                                                { ... } :
+                                                                                    {
+                                                                                        config.inputs =
+                                                                                            {
+                                                                                                arguments = [ "7458479255776655" "8589615251467148" ] ;
+                                                                                                mode = true ;
+                                                                                                setup =
+                                                                                                    ''
+                                                                                                        readonly SEQUENTIAL_DIRECTORY SEQUENTIAL_GROUP
+                                                                                                        mkdir --parents "$SEQUENTIAL_DIRECTORY"
+                                                                                                        DIRECTORY="$SEQUENTIAL_DIRECTORY"
+                                                                                                        while [[ "$DIRECTORY" != / ]]
+                                                                                                        do
+                                                                                                            chmod o+x "$DIRECTORY"
+                                                                                                            DIRECTORY="$( dirname "$DIRECTORY" )"
+                                                                                                        done
+                                                                                                        chmod o+x /
+                                                                                                        touch "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chmod g+rw "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                    '' ;
+                                                                                               standard-error = "" ;
+                                                                                               standard-output = "0001" ;
+                                                                                               status = 0 ;
+                                                                                            } ;
+                                                                                    }
+                                                                            )
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.output ;
+                                                description = "" ;
+                                            }
                                         ] ;
                                     key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "checks" ] ) ;
                                     options =
@@ -403,12 +490,12 @@
                                                         runtimeEnv =
                                                             {
                                                                 CEILING = builtins.toString config.inputs.ceiling ;
-                                                                COUNTER = "${ config.configuration.directory }/counter" ;
-                                                                DIGITS = "%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.configuration.ceiling - 1 ) ) ) }d" ;
-                                                                GROUP = config.configuration.group ;
-                                                                LOCK = "${ config.configuration.directory }/lock" ;
+                                                                COUNTER = "${ config.inputs.directory }/counter" ;
+                                                                DIGITS = "%0${ builtins.toString ( builtins.stringLength ( builtins.toString ( config.inputs.ceiling - 1 ) ) ) }d" ;
+                                                                GROUP = config.inputs.group ;
+                                                                LOCK = "${ config.inputs.directory }/lock" ;
                                                             } ;
-                                                        runtimeInputs = [ config.inputs.package.coreutils config.inputs.packages.failure config.inputs.packages.jq ] ;
+                                                        runtimeInputs = [ config.inputs.packages.coreutils config.inputs.packages.failure ] ;
                                                         text =
                                                             ''
                                                                 readonly CEILING COUNTER DIGITS GROUP LOCK
@@ -450,6 +537,12 @@
                                                                                     options =
                                                                                         {
                                                                                             directory = lib.mkOption { type = lib.types.strMatching "/.*" ; } ;
+                                                                                            errors =
+                                                                                                {
+                                                                                                    arguments = lib.mkOption { type = lib.types.ints.between 210 232 ; } ;
+                                                                                                    invocations = lib.mkOption { type = lib.types.ints.between 233 255 ; } ;
+                                                                                                    standard-error = lib.mkOption { type = lib.types.ints.between 187 209 ; } ;
+                                                                                                } ;
                                                                                             invocations =
                                                                                                 lib.mkOption
                                                                                                     {
@@ -461,7 +554,7 @@
                                                                                                                             options =
                                                                                                                                 {
                                                                                                                                     arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                                                                    standard-error = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                                                                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
                                                                                                                                     standard-output = lib.mkOption { type = lib.types.str ; } ;
                                                                                                                                     status = lib.mkOption { type = lib.types.ints.between 0 255 ; } ;
                                                                                                                                 } ;
@@ -488,6 +581,11 @@
                                                                                                                                         )
                                                                                                                         ) ;
                                                                                                     } ;
+                                                                                            packages =
+                                                                                                {
+                                                                                                    coreutils = lib.mkOption { type = lib.types.package ; } ;
+                                                                                                    jq = lib.mkOption { type = lib.types.package ; } ;
+                                                                                                } ;
                                                                                         } ;
                                                                                 } ;
                                                                         in lib.types.nullOr type ;
