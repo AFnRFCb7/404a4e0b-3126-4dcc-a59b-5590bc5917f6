@@ -410,17 +410,14 @@
                                                             } ;
                                                         runtimeEnv =
                                                             {
-                                                                ARGUMENTS_EXIT_CODE = builtins.toString config.inputs.check.errors.arguments ;
                                                                 DIRECTORY = config.inputs.check.directory ;
-                                                                INVOCATIONS_EXIT_CODE = builtins.toString config.inputs.check.errors.invocations ;
                                                                 INVOCATIONS_FILE = builtins.toFile "invocations.json" ( builtins.toJSON config.inputs.check.invocations ) ;
                                                                 PRODUCER = producer ;
-                                                                STANDARD_ERROR_EXIT_CODE = builtins.toString config.inputs.check.errors.standard-error ;
                                                             } ;
                                                         runtimeInputs = [ implementation config.inputs.check.packages.coreutils config.inputs.check.packages.failure config.inputs.check.packages.jq ] ;
                                                         text =
                                                             ''
-                                                                readonly ARGUMENTS_EXIT_CODE DIRECTORY INVOCATIONS_EXIT_CODE INVOCATIONS_FILE PRODUCER STANDARD_ERROR_EXIT_CODE
+                                                                readonly DIRECTORY INVOCATIONS_FILE PRODUCER
                                                                 mkdir --parents "$DIRECTORY"
                                                                 cleanup ( ) {
                                                                     EXIT_CODE="$?"
