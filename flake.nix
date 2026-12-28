@@ -64,7 +64,7 @@
                                                                                     lib.evalModules
                                                                                         {
                                                                                             specialArgs = { inherit pkgs ; } ;
-                                                                                            modules = [ failure.lib.implementation ] ;
+                                                                                            modules = [ failure.lib.user ] ;
                                                                                         } ;
                                                                             } ;
                                                                     in
