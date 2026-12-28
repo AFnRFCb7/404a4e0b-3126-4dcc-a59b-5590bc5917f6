@@ -18,6 +18,7 @@
                                                         {
                                                             config =
                                                                 let
+                                                                    directory = "/build/sequential/checker/${ producer }" ;
                                                                     eval =
                                                                         lib.evalModules
                                                                             {
@@ -51,15 +52,10 @@
                                                                                     (
                                                                                         pkgs.writeShellApplication
                                                                                             {
-                                                                                                name = "execute" ;
-                                                                                                runtimeEnv =
-                                                                                                    {
-                                                                                                        DIRECTORY = "/build/sequential/checker/${ producer }" ;
-                                                                                                        FAILURE = builtins.toString 246 ;
-                                                                                                    } ;
+                                                                                                name = "setup" ;
+                                                                                                runtimeEnv = { DIRECTORY = directory ; } ;
                                                                                                 runtimeInputs =
                                                                                                     [
-                                                                                                        pkgs.jq
                                                                                                         (
                                                                                                             pkgs.writeShellApplication
                                                                                                                 {
@@ -76,19 +72,10 @@
                                                                                                     ] ;
                                                                                                 text =
                                                                                                     ''
-                                                                                                        readonly DIRECTORY FAILURE
-                                                                                                        setup
+                                                                                                        readonly DIRECTORY
                                                                                                         mkdir --parents "$DIRECTORY"
                                                                                                         chmod 0777 "$DIRECTORY"
-                                                                                                        if su --login user --command run
-                                                                                                        then
-                                                                                                            jq --null-input --arg STAGE no-failure '{ "stage" : $STAGE }' >&2
-                                                                                                            exit "$FAILURE"
-                                                                                                        elif [[ -f "$DIRECTORY/flag.jsonl" ]]
-                                                                                                        then
-                                                                                                            jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2
-                                                                                                            exit "$FAILURE"
-                                                                                                        fi
+                                                                                                        setup
                                                                                                     '' ;
                                                                                             }
                                                                                     )
@@ -106,8 +93,25 @@
                                                                                                         pkgs.writeShellApplication
                                                                                                             {
                                                                                                                 name = "run" ;
+                                                                                                                runtimeEnv =
+                                                                                                                    {
+                                                                                                                        DIRECTORY = directory ;
+                                                                                                                        FAILURE = builtins.toString 246 ;
+                                                                                                                    } ;
                                                                                                                 runtimeInputs = [ eval.config.output ] ;
-                                                                                                                text = "sequential" ;
+                                                                                                                text =
+                                                                                                                    ''
+                                                                                                                        readonly DIRECTORY FAILURE
+                                                                                                                        if sequential
+                                                                                                                        then
+                                                                                                                            jq --null-input --arg STAGE yes-failure '{ "stage" : $STAGE }' >&2
+                                                                                                                            exit "$FAILURE"
+                                                                                                                        elif [[ -f "$DIRECTORY/flag.jsonl" ]]
+                                                                                                                        then
+                                                                                                                            jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2
+                                                                                                                            exit "$FAILURE"
+                                                                                                                        fi
+                                                                                                                    '' ;
                                                                                                             }
                                                                                                     )
                                                                                                 ] ;
@@ -118,7 +122,8 @@
                                                 testScript =
                                                     ''
                                                         local.wait_for_unit("multi-user.target")
-                                                        ${ if config.inputs.mode == true then ''local.succeed("execute")'' else if config.inputs.mode == false then ''local.fail("execute")'' else "" }
+                                                        local.succeed("setup")
+                                                        ${ if config.inputs.mode == true then ''local.succeed("su --login user --command run")'' else if config.inputs.mode == false then ''local.fail("su --login user --command run")'' else "" }
                                                     '' ;
                                             } ;
                                     key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "check" ] ) ;
