@@ -450,7 +450,7 @@
                                                                     fi
                                                                 }
                                                                 trap cleanup EXIT
-                                                                ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$@" )" || exit "$ARGUMENTS_EXIT_CODE"
+                                                                ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$@" )" || failure 5769847123637168
                                                                 readonly ARGUMENTS_JSON
                                                                 mkdir --parents "$DIRECTORY/invocations"
                                                                 INDEX=0
