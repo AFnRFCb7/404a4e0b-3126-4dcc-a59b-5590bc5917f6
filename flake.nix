@@ -18,7 +18,8 @@
                                                         {
                                                             config =
                                                                 let
-                                                                    directory = "/build/sequential/checker/${ producer }" ;
+                                                                    directory = "/build/sequential/check/${ producer }" ;
+                                                                    negative = "7427542524997457" ;
                                                                     eval =
                                                                         {
                                                                             checker =
@@ -33,6 +34,7 @@
                                                                                                         {
                                                                                                             config.inputs.check =
                                                                                                                 {
+                                                                                                                    inherit directory ;
                                                                                                                     invocations =
                                                                                                                         if config.inputs.check == null then [ ]
                                                                                                                         else if builtins.typeOf config.inputs.check == "list" then
@@ -49,10 +51,10 @@
                                                                                                                         else
                                                                                                                             [
                                                                                                                                 {
-                                                                                                                                    arguments = [ ] ;
+                                                                                                                                    arguments = [ negative ] ;
                                                                                                                                     standard-error = config.inputs.check ;
                                                                                                                                     standard-output = "" ;
-                                                                                                                                    status = 99 ;
+                                                                                                                                    status = 149 ;
                                                                                                                                 }
                                                                                                                             ] ;
                                                                                                                 } ;
@@ -101,6 +103,27 @@
                                                                                                     '' ;
                                                                                             }
                                                                                     )
+                                                                                    (
+                                                                                        pkgs.writeShellApplication
+                                                                                            {
+                                                                                                name = "verify" ;
+                                                                                                runtimeEnv.DIRECTORY = directory ;
+                                                                                                runtimeInputs = [ pkgs.findutils pkgs.jq eval.failure.config.output ] ;
+                                                                                                text =
+                                                                                                    ''
+                                                                                                        DIAGNOSTIC_FILES=()
+                                                                                                        while IFS= read -r FILE
+                                                                                                        do
+                                                                                                            DIAGNOSTIC_FILES+=( "$FILE" )
+                                                                                                        done < <( find "$DIRECTORY/unique" -mindepth 2 -maxdepth 2 -type f -name flag.jsonl )
+                                                                                                        if (( ${ "$" }{#DIAGNOSTIC_FILES[@]} > 0 ))
+                                                                                                        then
+                                                                                                            jq --slurp '.' "${ "$" }{DIAGNOSTIC_FILES[@]}" >&2
+                                                                                                            failure 6767643141947297
+                                                                                                        fi
+                                                                                                    '' ;
+                                                                                            }
+                                                                                    )
                                                                                 ] ;
                                                                             users =
                                                                                 {
@@ -127,7 +150,7 @@
                                                                                                                             generator =
                                                                                                                                 index :
                                                                                                                                     ''
-                                                                                                                                        if ! sequential "${ builtins.toString index }" ; then failure 6756941946521521 ${ builtins.toString index } ; elif [[ -f "$DIRECTORY/flag.jsonl" ]] ; then jq --slurp '.' "$DIRECTORY/flag.jsonl" >&2 ; failure 6915769117429964 ${ builtins.toString index } ; fi
+                                                                                                                                        if ! sequential "${ builtins.toString index }" ; then failure 6756941946521521 ${ builtins.toString index } ; fi
                                                                                                                                     '' ;
                                                                                                                             in
                                                                                                                                 ''
@@ -149,17 +172,15 @@
                                                                                                                         {
                                                                                                                             DIRECTORY = directory ;
                                                                                                                             FAILURE = builtins.toString 246 ;
+                                                                                                                            NEGATIVE = negative ;
                                                                                                                         } ;
                                                                                                                     runtimeInputs = [ eval.checker.config.output pkgs.jq eval.failure.config.output ] ;
                                                                                                                     text =
                                                                                                                         ''
-                                                                                                                            readonly DIRECTORY FAILURE
-                                                                                                                            if sequential
+                                                                                                                            readonly DIRECTORY FAILURE NEGATIVE
+                                                                                                                            if sequential "$NEGATIVE"
                                                                                                                             then
-                                                                                                                                jq --null-input --arg STAGE no-failure '{ "stage" : $STAGE }' | failure 1375661465585217
-                                                                                                                            elif [[ -f "$DIRECTORY/flag.jsonl" ]]
-                                                                                                                            then
-                                                                                                                                jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" | failure 9339914563122561
+                                                                                                                                failure 1375661465585217
                                                                                                                             fi
                                                                                                                         '' ;
                                                                                                                 }
@@ -174,6 +195,7 @@
                                                         local.wait_for_unit("multi-user.target")
                                                         local.succeed("setup")
                                                         local.succeed("su --login user --command run")
+                                                        local.succeed("verify")
                                                     '' ;
                                             } ;
                                     key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "check" ] ) ;
@@ -302,19 +324,23 @@
                                                                                                     (
                                                                                                         { ... } :
                                                                                                             {
-                                                                                                                config.inputs.check.invocations =
-                                                                                                                    [
-                                                                                                                        {
-                                                                                                                            arguments = [ "3961295199533286" "unable to create or access lock file" ] ;
-                                                                                                                            standard-error = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
-                                                                                                                            standard-input = null ;
-                                                                                                                        }
-                                                                                                                        {
-                                                                                                                            arguments = [ "4716196311945475" "unable to create or access counter file" ] ;
-                                                                                                                            standard-error = builtins.toJSON { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
-                                                                                                                            standard-input = null ;
-                                                                                                                        }
-                                                                                                                    ] ;
+                                                                                                                config.inputs.check =
+                                                                                                                    {
+                                                                                                                        directory = config.inputs.check.directory ;
+                                                                                                                        invocations =
+                                                                                                                            [
+                                                                                                                                {
+                                                                                                                                    arguments = [ "3961295199533286" "unable to create or access lock file" ] ;
+                                                                                                                                    standard-error = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
+                                                                                                                                    standard-input = null ;
+                                                                                                                                }
+                                                                                                                                {
+                                                                                                                                    arguments = [ "4716196311945475" "unable to create or access counter file" ] ;
+                                                                                                                                    standard-error = builtins.toJSON { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
+                                                                                                                                    standard-input = null ;
+                                                                                                                                }
+                                                                                                                            ] ;
+                                                                                                                    } ;
                                                                                                             }
                                                                                                     )
                                                                                                 ] ;
@@ -370,7 +396,55 @@
                                                                         ] ;
                                                                 } ;
                                                         in eval.config.output ;
-                                                description = "" ;
+                                                description =
+                                                    ''
+                                                        verifies that the counter rolls over from its maximum value to zero
+                                                    '' ;
+                                            }
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            check
+                                                                            (
+                                                                                { ... } :
+                                                                                    {
+                                                                                        config.inputs =
+                                                                                            {
+                                                                                                check = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
+                                                                                                setup =
+                                                                                                    ''
+                                                                                                        readonly SEQUENTIAL_DIRECTORY SEQUENTIAL_GROUP
+                                                                                                        mkdir --parents "$SEQUENTIAL_DIRECTORY"
+                                                                                                        DIRECTORY="$SEQUENTIAL_DIRECTORY"
+                                                                                                        while [[ "$DIRECTORY" != / ]]
+                                                                                                        do
+                                                                                                            chmod o+x "$DIRECTORY"
+                                                                                                            DIRECTORY="$( dirname "$DIRECTORY" )"
+                                                                                                        done
+                                                                                                        chmod o+x /
+                                                                                                        touch "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        echo 98 > "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chmod g+rw "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chmod 0400 "$SEQUENTIAL_DIRECTORY/lock"
+                                                                                                        mkdir --parents /build/checker/failure
+                                                                                                    '' ;
+                                                                                            } ;
+                                                                                    }
+                                                                            )
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.output ;
+                                                description =
+                                                    ''
+                                                        verifies that sequential fails in the expected way when the lock file is unavailable
+                                                    '' ;
                                             }
                                         ] ;
                                     key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "checks" ] ) ;
@@ -418,8 +492,14 @@
                                                         runtimeInputs = [ implementation config.inputs.check.packages.coreutils config.inputs.check.packages.failure config.inputs.check.packages.jq ] ;
                                                         text =
                                                             ''
-                                                                readonly DIRECTORY INVOCATIONS_FILE PRODUCER
-                                                                mkdir --parents "$DIRECTORY"
+                                                                readonly INVOCATIONS_FILE PRODUCER
+                                                                mkdir --parents "$DIRECTORY/unique"
+                                                                INDEX=0
+                                                                while ! mkdir "$DIRECTORY/unique/$INDEX" 2> /dev/null
+                                                                do
+                                                                    INDEX=$(( INDEX + 1 ))
+                                                                done
+                                                                readonly INDEX
                                                                 cleanup ( ) {
                                                                     EXIT_CODE="$?"
                                                                     readonly EXIT_CODE
@@ -438,7 +518,7 @@
                                                                                 "invocations-file" : $INVOCATIONS_FILE ,
                                                                                 "producer" : $PRODUCER ,
                                                                                 "stage" : $STAGE
-                                                                            }' >> "$DIRECTORY/flag.jsonl"
+                                                                            }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
                                                                     fi
                                                                     if [[ -v STATUS ]]
                                                                     then
@@ -450,13 +530,6 @@
                                                                 trap cleanup EXIT
                                                                 ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$@" )" || failure 5769847123637168
                                                                 readonly ARGUMENTS_JSON
-                                                                mkdir --parents "$DIRECTORY/unique/sequential"
-                                                                INDEX=0
-                                                                while ! mkdir "$DIRECTORY/unique/sequential/$INDEX" 2> /dev/null
-                                                                do
-                                                                    INDEX=$(( INDEX + 1 ))
-                                                                done
-                                                                readonly INDEX
                                                                 if [[ ! -t 0 ]]
                                                                 then
                                                                     jq \
@@ -472,9 +545,9 @@
                                                                             "invocations-file" : $INVOCATIONS_FILE ,
                                                                             "producer" : $PRODUCER ,
                                                                             "stage" : $STAGE
-                                                                        }' >> "$DIRECTORY/flag.jsonl"
+                                                                        }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
                                                                 fi
-                                                                if sequential "$@" > "$DIRECTORY/unique/sequential/$INDEX/standard-output" 2> "$DIRECTORY/unique/sequential/$INDEX/standard-error"
+                                                                if sequential "$@" > "$DIRECTORY/unique/$INDEX/standard-output" 2> "$DIRECTORY/unique/$INDEX/standard-error"
                                                                 then
                                                                     STATUS="$?"
                                                                     readonly STATUS
@@ -482,23 +555,17 @@
                                                                     STATUS="$?"
                                                                     readonly STATUS
                                                                 fi
-                                                                INVOCATIONS="$( jq '.' "$INVOCATIONS_FILE" )" || failure 6973372642534576 "$INVOCATIONS_FILE"
+                                                                INVOCATIONS="$( jq --sort-keys '.' "$INVOCATIONS_FILE" )" || failure 6973372642534576 "$INVOCATIONS_FILE"
                                                                 readonly INVOCATIONS
-                                                                if [[ -s "$DIRECTORY/unique/sequential/$INDEX/standard-error" ]]
-                                                                then
-                                                                    STANDARD_ERROR="$( jq '.' "$DIRECTORY/unique/sequential/$INDEX/standard-error" )" || failure 3245979967345232 "$DIRECTORY/unique/sequential/$INDEX/standard-error"
-                                                                else
-                                                                    STANDARD_ERROR='""'
-                                                                fi
-                                                                readonly STANDARD_ERROR
+                                                                STANDARD_ERROR="$( jq --sort-keys --compact-output '.' "$DIRECTORY/unique/$INDEX/standard-error" )" || failure 7289489246651439 "$DIRECTORY/unique/$INDEX/standard-error"
                                                                 if ! jq \
                                                                     --null-input \
                                                                     --exit-status \
                                                                     --sort-keys \
                                                                     --argjson ARGUMENTS "$ARGUMENTS_JSON" \
                                                                     --argjson INVOCATIONS "$INVOCATIONS" \
-                                                                    --argjson STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/sequential/$INDEX/standard-output" \
+                                                                    --arg STANDARD_ERROR "$STANDARD_ERROR" \
+                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/$INDEX/standard-output" \
                                                                     --argjson STATUS "$STATUS" \
                                                                     '
                                                                         {
@@ -507,7 +574,7 @@
                                                                             "standard-output" : $STANDARD_OUTPUT ,
                                                                             "status" : $STATUS
                                                                         } as $observed | any($INVOCATIONS[]; . == $observed)
-                                                                    '
+                                                                    ' > /dev/null 2>&1
                                                                 then
                                                                     jq \
                                                                         --null-input \
@@ -517,8 +584,8 @@
                                                                         --argjson "INVOCATIONS" "$INVOCATIONS" \
                                                                         --arg PRODUCER "$PRODUCER" \
                                                                         --arg STAGE main \
-                                                                        --argjson STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                        --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/sequential/$INDEX/standard-output" \
+                                                                        --arg STANDARD_ERROR "$STANDARD_ERROR" \
+                                                                        --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/$INDEX/standard-output" \
                                                                         --argjson STATUS "$STATUS" \
                                                                         '{
                                                                             "index" : $INDEX ,
@@ -532,7 +599,7 @@
                                                                                     "standard-error" : $STANDARD_ERROR ,
                                                                                     "status" : $STATUS
                                                                                 }
-                                                                        }' >> "$DIRECTORY/flag.jsonl"
+                                                                        }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
                                                                 fi
                                                             '' ;
                                                     } ;
@@ -683,7 +750,7 @@
                                                             ] ;
                                                     } ;
                                             in eval.config.output ;
-                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "internal" ] ) ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "user" ] ) ;
                                     options =
                                         {
                                             inputs =

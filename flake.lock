@@ -2,11 +2,11 @@
   "nodes": {
     "failure": {
       "locked": {
-        "lastModified": 1798472930,
-        "narHash": "sha256-Vpl4qR5riSdxpq044DaS1LEzBtgRbNsYShkPs4NLnyw=",
+        "lastModified": 1798514052,
+        "narHash": "sha256-6H9hvtMHVS7s72/oj9uKoDbCPNnj9b+ywj9Z85vialo=",
         "owner": "AFnRFCb7",
         "repo": "7d56a962-7ec8-4735-aa54-1493714c9d1c",
-        "rev": "acfc13afa88f666bd19606a57ea5e2e2fd94657f",
+        "rev": "8ca77e79fd0eb50bec92677335b39f161b2c5229",
         "type": "github"
       },
       "original": {
