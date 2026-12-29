@@ -7,7 +7,7 @@
                 lib =
                     let
                         check =
-                            { lib , pkgs , config , ... } @module :
+                            { lib , pkgs , config , ... }  :
                                 {
                                     config.output =
                                         pkgs.testers.runNixOSTest
