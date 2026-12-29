@@ -19,7 +19,6 @@
                                                             config =
                                                                 let
                                                                     directory = "/build/sequential/check/${ producer }" ;
-                                                                    negative = "7427542524997457" ;
                                                                     eval =
                                                                         {
                                                                             checker =
@@ -48,20 +47,11 @@
                                                                                                                                             status = 0 ;
                                                                                                                                         } ;
                                                                                                                                 in builtins.genList generator ( builtins.length config.inputs.check )
-                                                                                                                        else if builtins.typeOf config.inputs.check == "set" then
+                                                                                                                        else
                                                                                                                             [
                                                                                                                                 {
                                                                                                                                     arguments = config.inputs.check.arguments ;
                                                                                                                                     standard-error = config.inputs.check.standard-error ;
-                                                                                                                                    standard-output = "" ;
-                                                                                                                                    status = 149 ;
-                                                                                                                                }
-                                                                                                                            ]
-                                                                                                                        else
-                                                                                                                            [
-                                                                                                                                {
-                                                                                                                                    arguments = [ negative ] ;
-                                                                                                                                    standard-error = config.inputs.check ;
                                                                                                                                     standard-output = "" ;
                                                                                                                                     status = 149 ;
                                                                                                                                 }
@@ -186,26 +176,6 @@
                                                                                                                     name = "run" ;
                                                                                                                     text = "" ;
                                                                                                                 }
-                                                                                                        else if builtins.typeOf config.inputs.check == "set" then
-                                                                                                            pkgs.writeShellApplication
-                                                                                                                {
-                                                                                                                    name = "run" ;
-                                                                                                                    runtimeEnv =
-                                                                                                                        {
-                                                                                                                            DIRECTORY = directory ;
-                                                                                                                            FAILURE = builtins.toString 246 ;
-                                                                                                                            NEGATIVE = negative ;
-                                                                                                                        } ;
-                                                                                                                    runtimeInputs = [ eval.checker.config.output pkgs.jq eval.failure.config.output ] ;
-                                                                                                                    text =
-                                                                                                                        ''
-                                                                                                                            readonly DIRECTORY FAILURE
-                                                                                                                            if sequential ${ lib.escapeShellArgs config.inputs.check.arguments }
-                                                                                                                            then
-                                                                                                                                failure 1375661465585217
-                                                                                                                            fi
-                                                                                                                        '' ;
-                                                                                                                }
                                                                                                         else
                                                                                                             pkgs.writeShellApplication
                                                                                                                 {
@@ -214,13 +184,12 @@
                                                                                                                         {
                                                                                                                             DIRECTORY = directory ;
                                                                                                                             FAILURE = builtins.toString 246 ;
-                                                                                                                            NEGATIVE = negative ;
                                                                                                                         } ;
                                                                                                                     runtimeInputs = [ eval.checker.config.output pkgs.jq eval.failure.config.output ] ;
                                                                                                                     text =
                                                                                                                         ''
-                                                                                                                            readonly DIRECTORY FAILURE NEGATIVE
-                                                                                                                            if sequential "$NEGATIVE"
+                                                                                                                            readonly DIRECTORY FAILURE
+                                                                                                                            if sequential ${ lib.escapeShellArgs config.inputs.check.arguments }
                                                                                                                             then
                                                                                                                                 failure 1375661465585217
                                                                                                                             fi
@@ -259,7 +228,7 @@
                                                                                             standard-error = lib.mkOption { type = lib.types.str ; } ;
                                                                                         } ;
                                                                                 } ;
-                                                                        in lib.types.oneOf [ ( lib.types.listOf lib.types.str ) negative lib.types.str lib.types.null ] ; } ;
+                                                                        in lib.types.oneOf [ ( lib.types.listOf lib.types.str ) negative lib.types.null ] ; } ;
                                                     setup = lib.mkOption { type = lib.types.str ; } ;
                                                 } ;
                                             output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
@@ -569,7 +538,11 @@
                                                                                     {
                                                                                         config.inputs =
                                                                                             {
-                                                                                                check = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
+                                                                                                check =
+                                                                                                    {
+                                                                                                        arguments = [ ] ;
+                                                                                                        standard-error = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
+                                                                                                    } ;
                                                                                                 setup = "" ;
                                                                                             } ;
                                                                                     }
@@ -597,7 +570,11 @@
                                                                                     {
                                                                                         config.inputs =
                                                                                             {
-                                                                                                check = builtins.toJSON { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
+                                                                                                check =
+                                                                                                    {
+                                                                                                        arguments = [ ] ;
+                                                                                                        standard-error = builtins.toJSON { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
+                                                                                                    } ;
                                                                                                 setup =
                                                                                                     ''
                                                                                                         readonly SEQUENTIAL_DIRECTORY SEQUENTIAL_GROUP
