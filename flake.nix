@@ -469,11 +469,9 @@
                                                                                                             DIRECTORY="$( dirname "$DIRECTORY" )"
                                                                                                         done
                                                                                                         chmod o+x /
-                                                                                                        touch "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
-                                                                                                        echo 98 > "$SEQUENTIAL_DIRECTORY/counter"
-                                                                                                        chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
-                                                                                                        chmod g+rw "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
-                                                                                                        chmod 0400 "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        touch "$SEQUENTIAL_DIRECTORY/lock"
+                                                                                                        chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock"
+                                                                                                        chmod g+rw "$SEQUENTIAL_DIRECTORY/lock"
                                                                                                     '' ;
                                                                                             } ;
                                                                                     }
