@@ -105,7 +105,7 @@
                                                                                             {
                                                                                                 name = "verify" ;
                                                                                                 runtimeEnv.DIRECTORY = directory ;
-                                                                                                runtimeInputs = [ pkgs.findutils pkgs.jq eval.config.inputs.check.packages.failure ] ;
+                                                                                                runtimeInputs = [ pkgs.findutils pkgs.jq eval.config.output.failure ] ;
                                                                                                 text =
                                                                                                     ''
                                                                                                         DIAGNOSTIC_FILES=()
@@ -141,7 +141,7 @@
                                                                                                                             DIRECTORY = directory ;
                                                                                                                             FAILURE = builtins.toString 246 ;
                                                                                                                         } ;
-                                                                                                                    runtimeInputs = [ eval.config.output eval.config.inputs.check.packages.failure pkgs.jq ] ;
+                                                                                                                    runtimeInputs = [ eval.config.output eval.config.output.failure pkgs.jq ] ;
                                                                                                                     text =
                                                                                                                         let
                                                                                                                             generator =
@@ -658,6 +658,7 @@
                                                             {
                                                                 directory = config.inputs.directory ;
                                                                 group = config.inputs.group ;
+                                                                failure = config.inputs.check.packages.failure ;
                                                             } ;
                                                         runtimeEnv =
                                                             {
