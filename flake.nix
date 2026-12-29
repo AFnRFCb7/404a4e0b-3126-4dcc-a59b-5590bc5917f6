@@ -565,8 +565,10 @@
                                                                                 "stage" : $STAGE
                                                                             }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
                                                                     fi
-                                                                    if [[ -v STATUS ]]
+                                                                    if [[ -v STATUS ]] && [[ -f "$DIRECTORY/unique/$INDEX/standard-error" ]] && [[ -f "$DIRECTORY/unique/$INDEX/standard-output" ]]
                                                                     then
+                                                                        cat "$DIRECTORY/unique/$INDEX/standard-output"
+                                                                        cat "$DIRECTORY/unique/$INDEX/standard-error" >&2
                                                                         exit "$STATUS"
                                                                     else
                                                                         failure 6359351679564492 "unexpected failure in serialization checker" "$EXIT_CODE"
@@ -815,7 +817,7 @@
                                                                                     lib.evalModules
                                                                                         {
                                                                                             specialArgs = { inherit pkgs ; } ;
-                                                                                            modules = [ failure.user ] ;
+                                                                                            modules = [ failure.lib.user ] ;
                                                                                         } ;
                                                                                 in eval.config.output ;
                                                                         type = lib.types.package ;
