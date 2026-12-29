@@ -31,31 +31,35 @@
                                                                                                 (
                                                                                                     { ... } :
                                                                                                         {
-                                                                                                            config.inputs.check =
+                                                                                                            config.inputs =
                                                                                                                 {
-                                                                                                                    inherit directory ;
-                                                                                                                    invocations =
-                                                                                                                        if config.inputs.check == null then [ ]
-                                                                                                                        else if builtins.typeOf config.inputs.check == "list" then
-                                                                                                                            let
-                                                                                                                                generator =
-                                                                                                                                    index :
+                                                                                                                    check =
+                                                                                                                        {
+                                                                                                                            inherit directory ;
+                                                                                                                            invocations =
+                                                                                                                                if config.inputs.check == null then [ ]
+                                                                                                                                else if builtins.typeOf config.inputs.check == "list" then
+                                                                                                                                    let
+                                                                                                                                        generator =
+                                                                                                                                            index :
+                                                                                                                                                {
+                                                                                                                                                    arguments = [ ( builtins.toString index ) ] ;
+                                                                                                                                                    standard-error = "" ;
+                                                                                                                                                    standard-output = builtins.elemAt config.inputs.check index ;
+                                                                                                                                                    status = 0 ;
+                                                                                                                                                } ;
+                                                                                                                                        in builtins.genList generator ( builtins.length config.inputs.check )
+                                                                                                                                else
+                                                                                                                                    [
                                                                                                                                         {
-                                                                                                                                            arguments = [ ( builtins.toString index ) ] ;
-                                                                                                                                            standard-error = "" ;
-                                                                                                                                            standard-output = builtins.elemAt config.inputs.check index ;
-                                                                                                                                            status = 0 ;
-                                                                                                                                        } ;
-                                                                                                                                in builtins.genList generator ( builtins.length config.inputs.check )
-                                                                                                                        else
-                                                                                                                            [
-                                                                                                                                {
-                                                                                                                                    arguments = config.inputs.check.arguments ;
-                                                                                                                                    standard-error = config.inputs.check.standard-error ;
-                                                                                                                                    standard-output = "" ;
-                                                                                                                                    status = 149 ;
-                                                                                                                                }
-                                                                                                                            ] ;
+                                                                                                                                            arguments = config.inputs.check.arguments ;
+                                                                                                                                            standard-error = config.inputs.check.standard-error ;
+                                                                                                                                            standard-output = "" ;
+                                                                                                                                            status = 149 ;
+                                                                                                                                        }
+                                                                                                                                    ] ;
+                                                                                                                        } ;
+                                                                                                                    packages.failure = eval.failure.config.output ;
                                                                                                                 } ;
                                                                                                         }
                                                                                                 )
@@ -74,7 +78,10 @@
                                                                                                                 config.inputs.check =
                                                                                                                     {
                                                                                                                         directory = directory ;
-                                                                                                                        invocations = [ ] ;
+                                                                                                                        invocations =
+                                                                                                                            if builtins.typeOf config.inputs.check == "set" then
+                                                                                                                                builtins.map ( value : { inherit ( value ) arguments standard-error ; standard-input = null ; } ) config.inputs.check.whitelist
+                                                                                                                            else [ ] ;
                                                                                                                     } ;
                                                                                                             }
                                                                                                     )
@@ -120,7 +127,7 @@
                                                                                             {
                                                                                                 name = "verify" ;
                                                                                                 runtimeEnv.DIRECTORY = directory ;
-                                                                                                runtimeInputs = [ pkgs.findutils pkgs.jq eval.failure.config.output ] ;
+                                                                                                runtimeInputs = [ pkgs.findutils pkgs.jq eval.checker.config.inputs.check.packages.failure ] ;
                                                                                                 text =
                                                                                                     ''
                                                                                                         DIAGNOSTIC_FILES=()
@@ -226,6 +233,22 @@
                                                                                         {
                                                                                             arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
                                                                                             standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                            whitelist =
+                                                                                                lib.mkOption
+                                                                                                    {
+                                                                                                        type =
+                                                                                                            let
+                                                                                                                type =
+                                                                                                                    lib.types.submodule
+                                                                                                                        {
+                                                                                                                            options =
+                                                                                                                                {
+                                                                                                                                    arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                                                                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                                                } ;
+                                                                                                                        } ;
+                                                                                                                in lib.types.listOf type ;
+                                                                                                    } ;
                                                                                         } ;
                                                                                 } ;
                                                                         in lib.types.oneOf [ ( lib.types.listOf lib.types.str ) negative lib.types.null ] ; } ;
@@ -491,8 +514,15 @@
                                                                                             {
                                                                                                 check =
                                                                                                     {
-                                                                                                        arguments = [ "8718796487176393" "current is not a nonnegative integer" ] ;
-                                                                                                        standard-error = builtins.toJSON { arguments = [ "8718796487176393" "current is not a nonnegative integer" ] ; } ;
+                                                                                                        arguments = [ ] ;
+                                                                                                        standard-error = builtins.toJSON { arguments = [ "8718796487176393" "current is not a nonnegative integer" "-2" ] ; } ;
+                                                                                                        whitelist =
+                                                                                                            [
+                                                                                                                {
+                                                                                                                    arguments = [ "8718796487176393" "current is not a nonnegative integer" "-2" ] ;
+                                                                                                                    standard-error = builtins.toJSON { arguments = [ "8718796487176393" "current is not a nonnegative integer" "-2" ] ; } ;
+                                                                                                                }
+                                                                                                            ] ;
                                                                                                     } ;
                                                                                                 setup =
                                                                                                     ''
@@ -540,6 +570,13 @@
                                                                                                     {
                                                                                                         arguments = [ ] ;
                                                                                                         standard-error = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
+                                                                                                        whitelist =
+                                                                                                            [
+                                                                                                                {
+                                                                                                                    arguments = [ "3961295199533286" "unable to create or access lock file" ] ;
+                                                                                                                    standard-error = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
+                                                                                                                }
+                                                                                                            ] ;
                                                                                                     } ;
                                                                                                 setup = "" ;
                                                                                             } ;
@@ -572,6 +609,13 @@
                                                                                                     {
                                                                                                         arguments = [ ] ;
                                                                                                         standard-error = builtins.toJSON { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
+                                                                                                        whitelist =
+                                                                                                            [
+                                                                                                                {
+                                                                                                                    arguments = [ "4716196311945475" "unable to create or access counter file" ] ;
+                                                                                                                    standard-error = builtins.toJSON { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
+                                                                                                                }
+                                                                                                            ] ;
                                                                                                     } ;
                                                                                                 setup =
                                                                                                     ''
@@ -792,7 +836,7 @@
                                                                 readonly CHANNEL
                                                                 CURRENT="$( cat "$COUNTER" )" || failure 2396982287167615
                                                                 readonly CURRENT
-                                                                [[ "$CURRENT" =~ ^[0-9]+$ ]] || failure 8718796487176393 "current is not a nonnegative integer"
+                                                                [[ "$CURRENT" =~ ^[0-9]+$ ]] || failure 8718796487176393 "current is not a nonnegative integer" "$CURRENT"
                                                                 readonly NEXT=$(( ( CURRENT + 1 ) % CEILING ))
                                                                 echo -n "$NEXT" > "$COUNTER"
                                                                 # shellcheck disable=SC2059
@@ -935,12 +979,6 @@
                                             output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
                                 } ;
-                        in
-                            {
-                                check = check ;
-                                checker = checker ;
-                                checks = checks ;
-                                user = user ;
-                            } ;
+                        in { inherit check checker checks user ; } ;
             } ;
 }
