@@ -446,6 +446,51 @@
                                                         verifies that sequential fails in the expected way when the lock file is unavailable
                                                     '' ;
                                             }
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            check
+                                                                            (
+                                                                                { ... } :
+                                                                                    {
+                                                                                        config.inputs =
+                                                                                            {
+                                                                                                check = builtins.toJSON { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
+                                                                                                setup =
+                                                                                                    ''
+                                                                                                        readonly SEQUENTIAL_DIRECTORY SEQUENTIAL_GROUP
+                                                                                                        mkdir --parents "$SEQUENTIAL_DIRECTORY"
+                                                                                                        DIRECTORY="$SEQUENTIAL_DIRECTORY"
+                                                                                                        while [[ "$DIRECTORY" != / ]]
+                                                                                                        do
+                                                                                                            chmod o+x "$DIRECTORY"
+                                                                                                            DIRECTORY="$( dirname "$DIRECTORY" )"
+                                                                                                        done
+                                                                                                        chmod o+x /
+                                                                                                        touch "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        echo 98 > "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chmod g+rw "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chmod 0400 "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        mkdir --parents /build/checker/failure
+                                                                                                    '' ;
+                                                                                            } ;
+                                                                                    }
+                                                                            )
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.output ;
+                                                description =
+                                                    ''
+                                                        verifies that sequential fails in the expected way when the lock file is unavailable
+                                                    '' ;
+                                            }
                                         ] ;
                                     key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "checks" ] ) ;
                                     options =
