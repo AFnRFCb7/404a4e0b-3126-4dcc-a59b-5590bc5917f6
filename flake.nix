@@ -430,23 +430,7 @@
                                                                                         config.inputs =
                                                                                             {
                                                                                                 check = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
-                                                                                                setup =
-                                                                                                    ''
-                                                                                                        readonly SEQUENTIAL_DIRECTORY SEQUENTIAL_GROUP
-                                                                                                        mkdir --parents "$SEQUENTIAL_DIRECTORY"
-                                                                                                        DIRECTORY="$SEQUENTIAL_DIRECTORY"
-                                                                                                        while [[ "$DIRECTORY" != / ]]
-                                                                                                        do
-                                                                                                            chmod o+x "$DIRECTORY"
-                                                                                                            DIRECTORY="$( dirname "$DIRECTORY" )"
-                                                                                                        done
-                                                                                                        chmod o+x /
-                                                                                                        touch "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
-                                                                                                        echo 98 > "$SEQUENTIAL_DIRECTORY/counter"
-                                                                                                        chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
-                                                                                                        chmod g+rw "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
-                                                                                                        chmod 0400 "$SEQUENTIAL_DIRECTORY/lock"
-                                                                                                    '' ;
+                                                                                                setup = "" ;
                                                                                             } ;
                                                                                     }
                                                                             )
