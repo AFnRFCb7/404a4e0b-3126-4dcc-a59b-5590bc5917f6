@@ -48,6 +48,15 @@
                                                                                                                                             status = 0 ;
                                                                                                                                         } ;
                                                                                                                                 in builtins.genList generator ( builtins.length config.inputs.check )
+                                                                                                                        else if builtins.typeOf config.inputs.check == "set" then
+                                                                                                                            [
+                                                                                                                                {
+                                                                                                                                    arguments = config.inputs.check.arguments ;
+                                                                                                                                    standard-error = config.inputs.check.standard-error ;
+                                                                                                                                    standard-output = "" ;
+                                                                                                                                    status = 149 ;
+                                                                                                                                }
+                                                                                                                            ]
                                                                                                                         else
                                                                                                                             [
                                                                                                                                 {
@@ -177,6 +186,26 @@
                                                                                                                     name = "run" ;
                                                                                                                     text = "" ;
                                                                                                                 }
+                                                                                                        else if builtins.typeOf config.inputs.check == "set" then
+                                                                                                            pkgs.writeShellApplication
+                                                                                                                {
+                                                                                                                    name = "run" ;
+                                                                                                                    runtimeEnv =
+                                                                                                                        {
+                                                                                                                            DIRECTORY = directory ;
+                                                                                                                            FAILURE = builtins.toString 246 ;
+                                                                                                                            NEGATIVE = negative ;
+                                                                                                                        } ;
+                                                                                                                    runtimeInputs = [ eval.checker.config.output pkgs.jq eval.failure.config.output ] ;
+                                                                                                                    text =
+                                                                                                                        ''
+                                                                                                                            readonly DIRECTORY FAILURE
+                                                                                                                            if sequential ${ lib.escapeShellArgs config.inputs.check.arguments }
+                                                                                                                            then
+                                                                                                                                failure 1375661465585217
+                                                                                                                            fi
+                                                                                                                        '' ;
+                                                                                                                }
                                                                                                         else
                                                                                                             pkgs.writeShellApplication
                                                                                                                 {
@@ -216,7 +245,21 @@
                                         {
                                             inputs =
                                                 {
-                                                    check = lib.mkOption { type = lib.types.oneOf [ ( lib.types.listOf lib.types.str ) lib.types.str lib.types.null ] ; } ;
+                                                    check =
+                                                        lib.mkOption
+                                                            {
+                                                                type =
+                                                                    let
+                                                                        negative =
+                                                                            lib.types.submodule
+                                                                                {
+                                                                                    options =
+                                                                                        {
+                                                                                            arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                                                            standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                        } ;
+                                                                                } ;
+                                                                        in lib.types.oneOf [ ( lib.types.listOf lib.types.str ) negative lib.types.str lib.types.null ] ; } ;
                                                     setup = lib.mkOption { type = lib.types.str ; } ;
                                                 } ;
                                             output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
@@ -352,6 +395,11 @@
                                                                                                                                     standard-error = builtins.toJSON { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
                                                                                                                                     standard-input = null ;
                                                                                                                                 }
+                                                                                                                                {
+                                                                                                                                    arguments = [ "8718796487176393" "current is not a nonnegative integer" ] ;
+                                                                                                                                    standard-error = builtins.toJSON { arguments = [ "8718796487176393" "current is not a nonnegative integer" ] ; } ;
+                                                                                                                                    standard-input = null ;
+                                                                                                                                }
                                                                                                                             ] ;
                                                                                                                     } ;
                                                                                                             }
@@ -429,6 +477,98 @@
                                                                                     {
                                                                                         config.inputs =
                                                                                             {
+                                                                                                check = [ "99" "00" ] ;
+                                                                                                setup =
+                                                                                                    ''
+                                                                                                        readonly SEQUENTIAL_DIRECTORY SEQUENTIAL_GROUP
+                                                                                                        mkdir --parents "$SEQUENTIAL_DIRECTORY"
+                                                                                                        DIRECTORY="$SEQUENTIAL_DIRECTORY"
+                                                                                                        while [[ "$DIRECTORY" != / ]]
+                                                                                                        do
+                                                                                                            chmod o+x "$DIRECTORY"
+                                                                                                            DIRECTORY="$( dirname "$DIRECTORY" )"
+                                                                                                        done
+                                                                                                        chmod o+x /
+                                                                                                        touch "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        echo 998 > "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chmod g+rw "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                    '' ;
+                                                                                            } ;
+                                                                                    }
+                                                                            )
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.output ;
+                                                description =
+                                                    ''
+                                                        verifies that the counter recovers when its initial value exceeds the ceiling
+                                                    '' ;
+                                            }
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            check
+                                                                            (
+                                                                                { ... } :
+                                                                                    {
+                                                                                        config.inputs =
+                                                                                            {
+                                                                                                check =
+                                                                                                    {
+                                                                                                        arguments = [ "8718796487176393" "current is not a nonnegative integer" ] ;
+                                                                                                        standard-error = builtins.toJSON { arguments = [ "8718796487176393" "current is not a nonnegative integer" ] ; } ;
+                                                                                                    } ;
+                                                                                                setup =
+                                                                                                    ''
+                                                                                                        readonly SEQUENTIAL_DIRECTORY SEQUENTIAL_GROUP
+                                                                                                        mkdir --parents "$SEQUENTIAL_DIRECTORY"
+                                                                                                        DIRECTORY="$SEQUENTIAL_DIRECTORY"
+                                                                                                        while [[ "$DIRECTORY" != / ]]
+                                                                                                        do
+                                                                                                            chmod o+x "$DIRECTORY"
+                                                                                                            DIRECTORY="$( dirname "$DIRECTORY" )"
+                                                                                                        done
+                                                                                                        chmod o+x /
+                                                                                                        touch "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        echo -2 > "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                        chmod g+rw "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
+                                                                                                    '' ;
+                                                                                            } ;
+                                                                                    }
+                                                                            )
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.output ;
+                                                description =
+                                                    ''
+                                                        verifies that the counter rejects negative values
+
+                                                        note that this is a special use of negative testing when we care about the arguments
+                                                    '' ;
+                                            }
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            check
+                                                                            (
+                                                                                { ... } :
+                                                                                    {
+                                                                                        config.inputs =
+                                                                                            {
                                                                                                 check = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
                                                                                                 setup = "" ;
                                                                                             } ;
@@ -481,7 +621,7 @@
                                                         in eval.config.output ;
                                                 description =
                                                     ''
-                                                        verifies that sequential fails in the expected way when the lock file is unavailable
+                                                        verifies that sequential fails in the expected way when the counter file is unavailable
                                                     '' ;
                                             }
                                         ] ;
@@ -677,7 +817,7 @@
                                                                 readonly CHANNEL
                                                                 CURRENT="$( cat "$COUNTER" )" || failure 2396982287167615
                                                                 readonly CURRENT
-                                                                [[ "$CURRENT" =~ ^[0-9]+$ ]] || failure 8718796487176393 "current is not a nonnegative integer" "$CURRENT"
+                                                                [[ "$CURRENT" =~ ^[0-9]+$ ]] || failure 8718796487176393 "current is not a nonnegative integer"
                                                                 readonly NEXT=$(( ( CURRENT + 1 ) % CEILING ))
                                                                 echo -n "$NEXT" > "$COUNTER"
                                                                 # shellcheck disable=SC2059
