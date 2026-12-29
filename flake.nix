@@ -519,8 +519,6 @@
                                                 description =
                                                     ''
                                                         verifies that the counter rejects negative values
-
-                                                        note that this is a special use of negative testing when we care about the arguments
                                                     '' ;
                                             }
                                             {
