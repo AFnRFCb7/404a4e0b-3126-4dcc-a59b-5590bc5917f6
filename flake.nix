@@ -446,7 +446,6 @@
                                                                                                         chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
                                                                                                         chmod g+rw "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
                                                                                                         chmod 0400 "$SEQUENTIAL_DIRECTORY/lock"
-                                                                                                        mkdir --parents /build/checker/failure
                                                                                                     '' ;
                                                                                             } ;
                                                                                     }
@@ -491,7 +490,6 @@
                                                                                                         chgrp "$SEQUENTIAL_GROUP" "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
                                                                                                         chmod g+rw "$SEQUENTIAL_DIRECTORY/lock" "$SEQUENTIAL_DIRECTORY/counter"
                                                                                                         chmod 0400 "$SEQUENTIAL_DIRECTORY/counter"
-                                                                                                        mkdir --parents /build/checker/failure
                                                                                                     '' ;
                                                                                             } ;
                                                                                     }
