@@ -66,7 +66,20 @@
                                                                                     lib.evalModules
                                                                                         {
                                                                                             specialArgs = { inherit pkgs ; } ;
-                                                                                            modules = [ failure.lib.user ] ;
+                                                                                            modules =
+                                                                                                [
+                                                                                                    failure.lib.checker
+                                                                                                    (
+                                                                                                        { ... } :
+                                                                                                            {
+                                                                                                                config.inputs.check =
+                                                                                                                    {
+                                                                                                                        directory = directory ;
+                                                                                                                        invocations = [ ] ;
+                                                                                                                    } ;
+                                                                                                            }
+                                                                                                    )
+                                                                                                ] ;
                                                                                         } ;
                                                                             } ;
                                                                     in
