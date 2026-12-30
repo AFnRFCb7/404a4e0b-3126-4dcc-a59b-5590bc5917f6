@@ -210,7 +210,19 @@
                                                                                     options =
                                                                                         {
                                                                                             arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                            standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                            standard-error =
+                                                                                                lib.mkOption
+                                                                                                    {
+                                                                                                        type =
+                                                                                                            lib.types.addCheck
+                                                                                                            lib.types.anything
+                                                                                                            (
+                                                                                                                standard-error :
+                                                                                                                    let
+                                                                                                                        eval = builtins.tryEval ( builtins.deepSeq ( builtins.toJSON standard-error ) true ) ;
+                                                                                                                        in eval.success
+                                                                                                            ) ;
+                                                                                                    } ;
                                                                                             whitelist =
                                                                                                 lib.mkOption
                                                                                                     {
@@ -222,7 +234,19 @@
                                                                                                                             options =
                                                                                                                                 {
                                                                                                                                     arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                                                    standard-error =
+                                                                                                                                        lib.mkOption
+                                                                                                                                            {
+                                                                                                                                                type =
+                                                                                                                                                    lib.types.addCheck
+                                                                                                                                                    lib.types.anything
+                                                                                                                                                    (
+                                                                                                                                                        standard-error :
+                                                                                                                                                            let
+                                                                                                                                                                eval = builtins.tryEval ( builtins.deepSeq ( builtins.toJSON standard-error ) true ) ;
+                                                                                                                                                                in eval.success
+                                                                                                                                                    ) ;
+                                                                                                                                            } ;
                                                                                                                                 } ;
                                                                                                                         } ;
                                                                                                                 in lib.types.listOf type ;
@@ -283,7 +307,19 @@
                                                                                             options =
                                                                                                 {
                                                                                                     arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                    standard-error =
+                                                                                                        lib.mkOption
+                                                                                                            {
+                                                                                                                type =
+                                                                                                                    lib.types.addCheck
+                                                                                                                    lib.types.anything
+                                                                                                                    (
+                                                                                                                        standard-error :
+                                                                                                                            let
+                                                                                                                                eval = builtins.tryEval ( builtins.deepSeq ( builtins.toJSON standard-error ) true ) ;
+                                                                                                                                in eval.success
+                                                                                                                    ) ;
+                                                                                                            } ;
                                                                                                     standard-output = lib.mkOption { type = lib.types.str ; } ;
                                                                                                     status = lib.mkOption { type = lib.types.ints.between 0 255 ; } ;
                                                                                                 } ;
@@ -375,7 +411,19 @@
                                                                                     options =
                                                                                         {
                                                                                             arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                            standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                            standard-error =
+                                                                                                lib.mkOption
+                                                                                                    {
+                                                                                                        type =
+                                                                                                            lib.types.addCheck
+                                                                                                            lib.types.anything
+                                                                                                            (
+                                                                                                                standard-error :
+                                                                                                                    let
+                                                                                                                        eval = builtins.tryEval ( builtins.deepSeq ( builtins.toJSON standard-error ) true ) ;
+                                                                                                                        in eval.success
+                                                                                                            ) ;
+                                                                                                    } ;
                                                                                             standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
                                                                                         } ;
                                                                                 } ;
@@ -494,12 +542,12 @@
                                                                                                 check =
                                                                                                     {
                                                                                                         arguments = [ ] ;
-                                                                                                        standard-error = builtins.toJSON { arguments = [ "8718796487176393" "current is not a nonnegative integer" "-2" ] ; } ;
+                                                                                                        standard-error = { arguments = [ "8718796487176393" "current is not a nonnegative integer" "-2" ] ; } ;
                                                                                                         whitelist =
                                                                                                             [
                                                                                                                 {
                                                                                                                     arguments = [ "8718796487176393" "current is not a nonnegative integer" "-2" ] ;
-                                                                                                                    standard-error = builtins.toJSON { arguments = [ "8718796487176393" "current is not a nonnegative integer" "-2" ] ; } ;
+                                                                                                                    standard-error = { arguments = [ "8718796487176393" "current is not a nonnegative integer" "-2" ] ; } ;
                                                                                                                 }
                                                                                                             ] ;
                                                                                                     } ;
@@ -548,12 +596,12 @@
                                                                                                 check =
                                                                                                     {
                                                                                                         arguments = [ ] ;
-                                                                                                        standard-error = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
+                                                                                                        standard-error = { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
                                                                                                         whitelist =
                                                                                                             [
                                                                                                                 {
                                                                                                                     arguments = [ "3961295199533286" "unable to create or access lock file" ] ;
-                                                                                                                    standard-error = builtins.toJSON { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
+                                                                                                                    standard-error = { arguments = [ "3961295199533286" "unable to create or access lock file" ] ; } ;
                                                                                                                 }
                                                                                                             ] ;
                                                                                                     } ;
@@ -587,12 +635,12 @@
                                                                                                 check =
                                                                                                     {
                                                                                                         arguments = [ ] ;
-                                                                                                        standard-error = builtins.toJSON { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
+                                                                                                        standard-error = { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
                                                                                                         whitelist =
                                                                                                             [
                                                                                                                 {
                                                                                                                     arguments = [ "4716196311945475" "unable to create or access counter file" ] ;
-                                                                                                                    standard-error = builtins.toJSON { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
+                                                                                                                    standard-error = { arguments = [ "4716196311945475" "unable to create or access counter file" ] ; } ;
                                                                                                                 }
                                                                                                             ] ;
                                                                                                     } ;
@@ -736,14 +784,19 @@
                                                                 fi
                                                                 INVOCATIONS="$( jq --sort-keys '.' "$INVOCATIONS_FILE" )" || failure 6973372642534576 "$INVOCATIONS_FILE"
                                                                 readonly INVOCATIONS
-                                                                STANDARD_ERROR="$( jq --sort-keys --compact-output '.' "$DIRECTORY/unique/$INDEX/standard-error" )" || failure 7289489246651439 "$DIRECTORY/unique/$INDEX/standard-error"
+                                                                if [[ -s "$DIRECTORY/unique/$INDEX/standard-error" ]]
+                                                                then
+                                                                    STANDARD_ERROR="$( jq --sort-keys '.' "$DIRECTORY/unique/$INDEX/standard-error" )" || failure 7289489246651439 "$DIRECTORY/unique/$INDEX/standard-error"
+                                                                else
+                                                                    STANDARD_ERROR='""'
+                                                                fi
                                                                 if ! jq \
                                                                     --null-input \
                                                                     --exit-status \
                                                                     --sort-keys \
                                                                     --argjson ARGUMENTS "$ARGUMENTS_JSON" \
                                                                     --argjson INVOCATIONS "$INVOCATIONS" \
-                                                                    --arg STANDARD_ERROR "$STANDARD_ERROR" \
+                                                                    --argjson STANDARD_ERROR "$STANDARD_ERROR" \
                                                                     --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/$INDEX/standard-output" \
                                                                     --argjson STATUS "$STATUS" \
                                                                     '
@@ -763,7 +816,7 @@
                                                                         --argjson "INVOCATIONS" "$INVOCATIONS" \
                                                                         --arg PRODUCER "$PRODUCER" \
                                                                         --arg STAGE main \
-                                                                        --arg STANDARD_ERROR "$STANDARD_ERROR" \
+                                                                        --argjson STANDARD_ERROR "$STANDARD_ERROR" \
                                                                         --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/$INDEX/standard-output" \
                                                                         --argjson STATUS "$STATUS" \
                                                                         '{
@@ -852,7 +905,19 @@
                                                                                                                             options =
                                                                                                                                 {
                                                                                                                                     arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                                                    standard-error =
+                                                                                                                                        lib.mkOption
+                                                                                                                                            {
+                                                                                                                                                type =
+                                                                                                                                                    lib.types.addCheck
+                                                                                                                                                    lib.types.anything
+                                                                                                                                                    (
+                                                                                                                                                        standard-error :
+                                                                                                                                                            let
+                                                                                                                                                                eval = builtins.tryEval ( builtins.deepSeq ( builtins.toJSON standard-error ) true ) ;
+                                                                                                                                                                in eval.success
+                                                                                                                                                    ) ;
+                                                                                                                                            } ;
                                                                                                                                     standard-output = lib.mkOption { type = lib.types.str ; } ;
                                                                                                                                     status = lib.mkOption { type = lib.types.ints.between 0 255 ; } ;
                                                                                                                                 } ;
