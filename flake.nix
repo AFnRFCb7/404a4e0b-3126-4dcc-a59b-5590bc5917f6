@@ -277,7 +277,208 @@
                                                                             config.inputs =
                                                                                 {
                                                                                     ceiling = config.inputs.ceiling ;
-                                                                                    check = config.inputs.check ;
+                                                                                    check =
+                                                                                        implementation :
+                                                                                            pkgs.writeShellApplication
+                                                                                                {
+                                                                                                    name = "sequential" ;
+                                                                                                    passthru =
+                                                                                                        {
+                                                                                                            directory = config.inputs.directory ;
+                                                                                                            group = config.inputs.group ;
+                                                                                                            failure = config.inputs.check.packages.failure ;
+                                                                                                        } ;
+                                                                                                    runtimeEnv =
+                                                                                                        {
+                                                                                                            DIRECTORY = config.inputs.check.directory ;
+                                                                                                            INVOCATIONS_FILE = builtins.toFile "invocations.json" ( builtins.toJSON config.inputs.check.invocations ) ;
+                                                                                                            PRODUCER = producer ;
+                                                                                                        } ;
+                                                                                                    runtimeInputs = [ implementation config.inputs.check.packages.coreutils config.inputs.check.packages.failure config.inputs.check.packages.jq ] ;
+                                                                                                    text =
+                                                                                                        ''
+                                                                                                            readonly INVOCATIONS_FILE PRODUCER
+                                                                                                            mkdir --parents "$DIRECTORY/unique"
+                                                                                                            INDEX=0
+                                                                                                            while ! mkdir "$DIRECTORY/unique/$INDEX" 2> /dev/null
+                                                                                                            do
+                                                                                                                INDEX=$(( INDEX + 1 ))
+                                                                                                            done
+                                                                                                            readonly INDEX
+                                                                                                            cleanup ( ) {
+                                                                                                                EXIT_CODE="$?"
+                                                                                                                readonly EXIT_CODE
+                                                                                                                if [[ "$EXIT_CODE" != 0 ]]
+                                                                                                                then
+                                                                                                                    jq \
+                                                                                                                        --compact-output \
+                                                                                                                        --null-input \
+                                                                                                                        --sort-keys \
+                                                                                                                        --argjson EXIT_CODE "$EXIT_CODE" \
+                                                                                                                        --arg INVOCATIONS_FILE "$INVOCATIONS_FILE" \
+                                                                                                                        --arg PRODUCER "$PRODUCER" \
+                                                                                                                        --arg STAGE new-trap \
+                                                                                                                        '{
+                                                                                                                            "exit-code" : $EXIT_CODE ,
+                                                                                                                            "invocations-file" : $INVOCATIONS_FILE ,
+                                                                                                                            "producer" : $PRODUCER ,
+                                                                                                                            "stage" : $STAGE
+                                                                                                                        }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
+                                                                                                                fi
+                                                                                                                if [[ -v OBSERVED_STATUS ]]
+                                                                                                                then
+                                                                                                                    exit "$OBSERVED_STATUS"
+                                                                                                                else
+                                                                                                                    failure 6359351679564492 "unexpected failure in serialization checker" "$EXIT_CODE"
+                                                                                                                fi
+                                                                                                            }
+                                                                                                            trap cleanup EXIT
+                                                                                                            ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$@" )" || failure 5769847123637168
+                                                                                                            readonly ARGUMENTS_JSON
+                                                                                                            if [[ ! -t 0 ]]
+                                                                                                            then
+                                                                                                                jq \
+                                                                                                                    --compact-output \
+                                                                                                                    --null-input \
+                                                                                                                    --sort-keys \
+                                                                                                                    --argjson INDEX "$INDEX" \
+                                                                                                                    --arg INVOCATIONS_FILE "$INVOCATIONS_FILE" \
+                                                                                                                    --arg PRODUCER "$PRODUCER" \
+                                                                                                                    --arg STAGE standard-input \
+                                                                                                                    '{
+                                                                                                                        "index" : $INDEX ,
+                                                                                                                        "invocations-file" : $INVOCATIONS_FILE ,
+                                                                                                                        "producer" : $PRODUCER ,
+                                                                                                                        "stage" : $STAGE
+                                                                                                                    }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
+                                                                                                            fi
+                                                                                                            if sequential "$@" > "$DIRECTORY/unique/$INDEX/standard-output" 2> "$DIRECTORY/unique/$INDEX/standard-error"
+                                                                                                            then
+                                                                                                                OBSERVED_STATUS="$?"
+                                                                                                                readonly OBSERVED_STATUS
+                                                                                                            else
+                                                                                                                OBSERVED_STATUS="$?"
+                                                                                                                readonly OBSERVED_STATUS
+                                                                                                            fi
+                                                                                                            INVOCATIONS="$( jq --sort-keys '.' "$INVOCATIONS_FILE" )" || failure 6973372642534576 "$INVOCATIONS_FILE"
+                                                                                                            readonly INVOCATIONS
+                                                                                                            if [[ -s "$DIRECTORY/unique/$INDEX/standard-error" ]]
+                                                                                                            then
+                                                                                                                HAS_STANDARD_ERROR=true
+                                                                                                                readonly HAS_STANDARD_ERROR
+                                                                                                                OBSERVED_STANDARD_ERROR="$( cat "$DIRECTORY/unique/$INDEX/standard-error" )" || failure 4181485764471777
+                                                                                                                readonly OBSERVED_STANDARD_ERROR
+                                                                                                            else
+                                                                                                                HAS_STANDARD_ERROR=false
+                                                                                                                readonly HAS_STANDARD_ERROR
+                                                                                                                OBSERVED_STANDARD_ERROR=""
+                                                                                                                readonly OBSERVED_STANDARD_ERROR
+                                                                                                            fi
+                                                                                                            if [[ -s "$DIRECTORY/unique/$INDEX/standard-output" ]]
+                                                                                                            then
+                                                                                                                HAS_STANDARD_OUTPUT=true
+                                                                                                                readonly HAS_STANDARD_OUTPUT
+                                                                                                                OBSERVED_STANDARD_OUTPUT="$( cat "$DIRECTORY/unique/$INDEX/standard-output" )" || failure 4434255729812529
+                                                                                                                readonly OBSERVED_STANDARD_OUTPUT
+                                                                                                            else
+                                                                                                                HAS_STANDARD_OUTPUT=true
+                                                                                                                readonly HAS_STANDARD_OUTPUT
+                                                                                                                OBSERVED_STANDARD_OUTPUT=null
+                                                                                                                readonly OBSERVED_STANDARD_OUTPUT
+                                                                                                            fi
+                                                                                                            jq \
+                                                                                                                --null-input \
+                                                                                                                --sort-keys \
+                                                                                                                --argjson ARGUMENTS "$ARGUMENTS_JSON" \
+                                                                                                                --argjson INVOCATIONS "$INVOCATIONS" \
+                                                                                                                '
+                                                                                                                    $INVOCATIONS
+                                                                                                                    | map(select(.arguments == $ARGUMENTS))
+                                                                                                                ' > "$DIRECTORY/unique/$INDEX/invocations.json"
+                                                                                                            LENGTH="$( jq --raw-output 'length' "$DIRECTORY/unique/$INDEX/invocations.json" )" || failure 5926493817863178
+                                                                                                            readonly LENGTH
+                                                                                                            if [[ "$LENGTH" == 1 ]]
+                                                                                                            then
+                                                                                                                EXPECTED_STANDARD_ERROR="$( jq --raw-output '.[0]["standard-error"]' "$DIRECTORY/unique/$INDEX/invocations.json" )" || failure 6824188863339297
+                                                                                                                readonly EXPECTED_STANDARD_ERROR
+                                                                                                                EXPECTED_STANDARD_OUTPUT="$( jq --raw-output '.[0]["standard-output"]' "$DIRECTORY/unique/$INDEX/invocations.json" )" || failure 7493375323162734
+                                                                                                                readonly EXPECTED_STANDARD_OUTPUT
+                                                                                                                EXPECTED_STATUS="$( jq '.[0]["status"]' "$DIRECTORY/unique/$INDEX/invocations.json" )" || failure 4153419643733523
+                                                                                                                readonly EXPECTED_STATUS
+                                                                                                                if [[ "$EXPECTED_STANDARD_ERROR" != "$OBSERVED_STANDARD_ERROR" ]] || [[ "$EXPECTED_STANDARD_OUTPUT" != "$OBSERVED_STANDARD_OUTPUT" ]] || [[ "$EXPECTED_STATUS" != "$OBSERVED_STATUS" ]]
+                                                                                                                then
+                                                                                                                    jq \
+                                                                                                                        --null-input \
+                                                                                                                        --sort-keys \
+                                                                                                                        --argjson ARGUMENTS "$ARGUMENTS_JSON" \
+                                                                                                                        --arg EXPECTED_STANDARD_ERROR "$EXPECTED_STANDARD_ERROR" \
+                                                                                                                        --arg EXPECTED_STANDARD_OUTPUT "$EXPECTED_STANDARD_OUTPUT" \
+                                                                                                                        --argjson EXPECTED_STATUS "$EXPECTED_STATUS" \
+                                                                                                                        --argjson HAS_STANDARD_ERROR "$HAS_STANDARD_ERROR" \
+                                                                                                                        --argjson HAS_STANDARD_OUTPUT "$HAS_STANDARD_OUTPUT" \
+                                                                                                                        --argjson INDEX "$INDEX" \
+                                                                                                                        --arg OBSERVED_STANDARD_ERROR "$OBSERVED_STANDARD_ERROR" \
+                                                                                                                        --arg OBSERVED_STANDARD_OUTPUT "$OBSERVED_STANDARD_OUTPUT" \
+                                                                                                                        --argjson OBSERVED_STATUS "$OBSERVED_STATUS" \
+                                                                                                                        --arg PRODUCER "$PRODUCER" \
+                                                                                                                        --arg STAGE main \
+                                                                                                                        '{
+                                                                                                                            "arguments" : $ARGUMENTS ,
+                                                                                                                            "has-standard-error" : $HAS_STANDARD_ERROR ,
+                                                                                                                            "has-standard-output" : $HAS_STANDARD_OUTPUT ,
+                                                                                                                            "index" : $INDEX ,
+                                                                                                                            "producer" : $PRODUCER ,
+                                                                                                                            "stage" : $STAGE ,
+                                                                                                                            "expected" :
+                                                                                                                                {
+                                                                                                                                    "standard-error" : $EXPECTED_STANDARD_ERROR ,
+                                                                                                                                    "standard-output" : $EXPECTED_STANDARD_OUTPUT ,
+                                                                                                                                    "status" : $EXPECTED_STATUS
+                                                                                                                                } ,
+                                                                                                                            "observed" :
+                                                                                                                                {
+                                                                                                                                    "standard-error" : $OBSERVED_STANDARD_ERROR ,
+                                                                                                                                    "standard-output" : $OBSERVED_STANDARD_OUTPUT ,
+                                                                                                                                    "status" : $OBSERVED_STATUS
+                                                                                                                                }
+                                                                                                                        }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
+                                                                                                                fi
+                                                                                                                printf '%s' "$EXPECTED_STANDARD_ERROR" >&2
+                                                                                                                printf '%s' "$EXPECTED_STANDARD_OUTPUT"
+                                                                                                            else
+                                                                                                                jq \
+                                                                                                                    --null-input \
+                                                                                                                    --sort-keys \
+                                                                                                                    --argjson ARGUMENTS "$ARGUMENTS_JSON" \
+                                                                                                                    --argjson HAS_STANDARD_ERROR "$HAS_STANDARD_ERROR" \
+                                                                                                                    --argjson HAS_STANDARD_OUTPUT "$HAS_STANDARD_OUTPUT" \
+                                                                                                                    --argjson INDEX "$INDEX" \
+                                                                                                                    --argjson INVOCATIONS "$INVOCATIONS" \
+                                                                                                                    --arg OBSERVED_STANDARD_ERROR "$OBSERVED_STANDARD_ERROR" \
+                                                                                                                    --arg OBSERVED_STANDARD_OUTPUT "$OBSERVED_STANDARD_OUTPUT" \
+                                                                                                                    --argjson OBSERVED_STATUS "$OBSERVED_STATUS" \
+                                                                                                                    --arg PRODUCER "$PRODUCER" \
+                                                                                                                    --arg STAGE main \
+                                                                                                                    '{
+                                                                                                                        "arguments" : $ARGUMENTS ,
+                                                                                                                        "has-standard-error" : $HAS_STANDARD_ERROR ,
+                                                                                                                        "has-standard-output" : $HAS_STANDARD_OUTPUT ,
+                                                                                                                        "index" : $INDEX ,
+                                                                                                                        "producer" : $PRODUCER ,
+                                                                                                                        "stage" : $STAGE ,
+                                                                                                                        "invocations" : $INVOCATIONS ,
+                                                                                                                        "observed" :
+                                                                                                                            {
+                                                                                                                                "standard-error" : $OBSERVED_STANDARD_ERROR ,
+                                                                                                                                "standard-output" : $OBSERVED_STANDARD_OUTPUT ,
+                                                                                                                                "status" : $OBSERVED_STATUS
+                                                                                                                            }
+                                                                                                                    }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
+                                                                                                                printf '%s' "$OBSERVED_STANDARD_ERROR" >&2
+                                                                                                                printf '%s' "$OBSERVED_STANDARD_OUTPUT"
+                                                                                                            fi
+                                                                                                        '' ;
+                                                                                                } ;
                                                                                     directory = config.inputs.directory ;
                                                                                     group = config.inputs.group ;
                                                                                     packages = config.inputs.packages ;
@@ -710,207 +911,6 @@
                                 {
                                     config.output =
                                         let
-                                            check =
-                                                pkgs.writeShellApplication
-                                                    {
-                                                        name = "sequential" ;
-                                                        passthru =
-                                                            {
-                                                                directory = config.inputs.directory ;
-                                                                group = config.inputs.group ;
-                                                                failure = config.inputs.check.packages.failure ;
-                                                            } ;
-                                                        runtimeEnv =
-                                                            {
-                                                                DIRECTORY = config.inputs.check.directory ;
-                                                                INVOCATIONS_FILE = builtins.toFile "invocations.json" ( builtins.toJSON config.inputs.check.invocations ) ;
-                                                                PRODUCER = producer ;
-                                                            } ;
-                                                        runtimeInputs = [ implementation config.inputs.check.packages.coreutils config.inputs.check.packages.failure config.inputs.check.packages.jq ] ;
-                                                        text =
-                                                            ''
-                                                                readonly INVOCATIONS_FILE PRODUCER
-                                                                mkdir --parents "$DIRECTORY/unique"
-                                                                INDEX=0
-                                                                while ! mkdir "$DIRECTORY/unique/$INDEX" 2> /dev/null
-                                                                do
-                                                                    INDEX=$(( INDEX + 1 ))
-                                                                done
-                                                                readonly INDEX
-                                                                cleanup ( ) {
-                                                                    EXIT_CODE="$?"
-                                                                    readonly EXIT_CODE
-                                                                    if [[ "$EXIT_CODE" != 0 ]]
-                                                                    then
-                                                                        jq \
-                                                                            --compact-output \
-                                                                            --null-input \
-                                                                            --sort-keys \
-                                                                            --argjson EXIT_CODE "$EXIT_CODE" \
-                                                                            --arg INVOCATIONS_FILE "$INVOCATIONS_FILE" \
-                                                                            --arg PRODUCER "$PRODUCER" \
-                                                                            --arg STAGE new-trap \
-                                                                            '{
-                                                                                "exit-code" : $EXIT_CODE ,
-                                                                                "invocations-file" : $INVOCATIONS_FILE ,
-                                                                                "producer" : $PRODUCER ,
-                                                                                "stage" : $STAGE
-                                                                            }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
-                                                                    fi
-                                                                    if [[ -v OBSERVED_STATUS ]]
-                                                                    then
-                                                                        exit "$OBSERVED_STATUS"
-                                                                    else
-                                                                        failure 6359351679564492 "unexpected failure in serialization checker" "$EXIT_CODE"
-                                                                    fi
-                                                                }
-                                                                trap cleanup EXIT
-                                                                ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$@" )" || failure 5769847123637168
-                                                                readonly ARGUMENTS_JSON
-                                                                if [[ ! -t 0 ]]
-                                                                then
-                                                                    jq \
-                                                                        --compact-output \
-                                                                        --null-input \
-                                                                        --sort-keys \
-                                                                        --argjson INDEX "$INDEX" \
-                                                                        --arg INVOCATIONS_FILE "$INVOCATIONS_FILE" \
-                                                                        --arg PRODUCER "$PRODUCER" \
-                                                                        --arg STAGE standard-input \
-                                                                        '{
-                                                                            "index" : $INDEX ,
-                                                                            "invocations-file" : $INVOCATIONS_FILE ,
-                                                                            "producer" : $PRODUCER ,
-                                                                            "stage" : $STAGE
-                                                                        }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
-                                                                fi
-                                                                if sequential "$@" > "$DIRECTORY/unique/$INDEX/standard-output" 2> "$DIRECTORY/unique/$INDEX/standard-error"
-                                                                then
-                                                                    OBSERVED_STATUS="$?"
-                                                                    readonly OBSERVED_STATUS
-                                                                else
-                                                                    OBSERVED_STATUS="$?"
-                                                                    readonly OBSERVED_STATUS
-                                                                fi
-                                                                INVOCATIONS="$( jq --sort-keys '.' "$INVOCATIONS_FILE" )" || failure 6973372642534576 "$INVOCATIONS_FILE"
-                                                                readonly INVOCATIONS
-                                                                if [[ -s "$DIRECTORY/unique/$INDEX/standard-error" ]]
-                                                                then
-                                                                    HAS_STANDARD_ERROR=true
-                                                                    readonly HAS_STANDARD_ERROR
-                                                                    OBSERVED_STANDARD_ERROR="$( cat "$DIRECTORY/unique/$INDEX/standard-error" )" || failure 4181485764471777
-                                                                    readonly OBSERVED_STANDARD_ERROR
-                                                                else
-                                                                    HAS_STANDARD_ERROR=false
-                                                                    readonly HAS_STANDARD_ERROR
-                                                                    OBSERVED_STANDARD_ERROR=""
-                                                                    readonly OBSERVED_STANDARD_ERROR
-                                                                fi
-                                                                if [[ -s "$DIRECTORY/unique/$INDEX/standard-output" ]]
-                                                                then
-                                                                    HAS_STANDARD_OUTPUT=true
-                                                                    readonly HAS_STANDARD_OUTPUT
-                                                                    OBSERVED_STANDARD_OUTPUT="$( cat "$DIRECTORY/unique/$INDEX/standard-output" )" || failure 4434255729812529
-                                                                    readonly OBSERVED_STANDARD_OUTPUT
-                                                                else
-                                                                    HAS_STANDARD_OUTPUT=true
-                                                                    readonly HAS_STANDARD_OUTPUT
-                                                                    OBSERVED_STANDARD_OUTPUT=null
-                                                                    readonly OBSERVED_STANDARD_OUTPUT
-                                                                fi
-                                                                jq \
-                                                                    --null-input \
-                                                                    --sort-keys \
-                                                                    --argjson ARGUMENTS "$ARGUMENTS_JSON" \
-                                                                    --argjson INVOCATIONS "$INVOCATIONS" \
-                                                                    '
-                                                                        $INVOCATIONS
-                                                                        | map(select(.arguments == $ARGUMENTS))
-                                                                    ' > "$DIRECTORY/unique/$INDEX/invocations.json"
-                                                                LENGTH="$( jq --raw-output 'length' "$DIRECTORY/unique/$INDEX/invocations.json" )" || failure 5926493817863178
-                                                                readonly LENGTH
-                                                                if [[ "$LENGTH" == 1 ]]
-                                                                then
-                                                                    EXPECTED_STANDARD_ERROR="$( jq --raw-output '.[0]["standard-error"]' "$DIRECTORY/unique/$INDEX/invocations.json" )" || failure 6824188863339297
-                                                                    readonly EXPECTED_STANDARD_ERROR
-                                                                    EXPECTED_STANDARD_OUTPUT="$( jq --raw-output '.[0]["standard-output"]' "$DIRECTORY/unique/$INDEX/invocations.json" )" || failure 7493375323162734
-                                                                    readonly EXPECTED_STANDARD_OUTPUT
-                                                                    EXPECTED_STATUS="$( jq '.[0]["status"]' "$DIRECTORY/unique/$INDEX/invocations.json" )" || failure 4153419643733523
-                                                                    readonly EXPECTED_STATUS
-                                                                    if [[ "$EXPECTED_STANDARD_ERROR" != "$OBSERVED_STANDARD_ERROR" ]] || [[ "$EXPECTED_STANDARD_OUTPUT" != "$OBSERVED_STANDARD_OUTPUT" ]] || [[ "$EXPECTED_STATUS" != "$OBSERVED_STATUS" ]]
-                                                                    then
-                                                                        jq \
-                                                                            --null-input \
-                                                                            --sort-keys \
-                                                                            --argjson ARGUMENTS "$ARGUMENTS_JSON" \
-                                                                            --arg EXPECTED_STANDARD_ERROR "$EXPECTED_STANDARD_ERROR" \
-                                                                            --arg EXPECTED_STANDARD_OUTPUT "$EXPECTED_STANDARD_OUTPUT" \
-                                                                            --argjson EXPECTED_STATUS "$EXPECTED_STATUS" \
-                                                                            --argjson HAS_STANDARD_ERROR "$HAS_STANDARD_ERROR" \
-                                                                            --argjson HAS_STANDARD_OUTPUT "$HAS_STANDARD_OUTPUT" \
-                                                                            --argjson INDEX "$INDEX" \
-                                                                            --arg OBSERVED_STANDARD_ERROR "$OBSERVED_STANDARD_ERROR" \
-                                                                            --arg OBSERVED_STANDARD_OUTPUT "$OBSERVED_STANDARD_OUTPUT" \
-                                                                            --argjson OBSERVED_STATUS "$OBSERVED_STATUS" \
-                                                                            --arg PRODUCER "$PRODUCER" \
-                                                                            --arg STAGE main \
-                                                                            '{
-                                                                                "arguments" : $ARGUMENTS ,
-                                                                                "has-standard-error" : $HAS_STANDARD_ERROR ,
-                                                                                "has-standard-output" : $HAS_STANDARD_OUTPUT ,
-                                                                                "index" : $INDEX ,
-                                                                                "producer" : $PRODUCER ,
-                                                                                "stage" : $STAGE ,
-                                                                                "expected" :
-                                                                                    {
-                                                                                        "standard-error" : $EXPECTED_STANDARD_ERROR ,
-                                                                                        "standard-output" : $EXPECTED_STANDARD_OUTPUT ,
-                                                                                        "status" : $EXPECTED_STATUS
-                                                                                    } ,
-                                                                                "observed" :
-                                                                                    {
-                                                                                        "standard-error" : $OBSERVED_STANDARD_ERROR ,
-                                                                                        "standard-output" : $OBSERVED_STANDARD_OUTPUT ,
-                                                                                        "status" : $OBSERVED_STATUS
-                                                                                    }
-                                                                            }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
-                                                                    fi
-                                                                    printf '%s' "$EXPECTED_STANDARD_ERROR" >&2
-                                                                    printf '%s' "$EXPECTED_STANDARD_OUTPUT"
-                                                                else
-                                                                    jq \
-                                                                        --null-input \
-                                                                        --sort-keys \
-                                                                        --argjson ARGUMENTS "$ARGUMENTS_JSON" \
-                                                                        --argjson HAS_STANDARD_ERROR "$HAS_STANDARD_ERROR" \
-                                                                        --argjson HAS_STANDARD_OUTPUT "$HAS_STANDARD_OUTPUT" \
-                                                                        --argjson INDEX "$INDEX" \
-                                                                        --argjson INVOCATIONS "$INVOCATIONS" \
-                                                                        --arg OBSERVED_STANDARD_ERROR "$OBSERVED_STANDARD_ERROR" \
-                                                                        --arg OBSERVED_STANDARD_OUTPUT "$OBSERVED_STANDARD_OUTPUT" \
-                                                                        --argjson OBSERVED_STATUS "$OBSERVED_STATUS" \
-                                                                        --arg PRODUCER "$PRODUCER" \
-                                                                        --arg STAGE main \
-                                                                        '{
-                                                                            "arguments" : $ARGUMENTS ,
-                                                                            "has-standard-error" : $HAS_STANDARD_ERROR ,
-                                                                            "has-standard-output" : $HAS_STANDARD_OUTPUT ,
-                                                                            "index" : $INDEX ,
-                                                                            "producer" : $PRODUCER ,
-                                                                            "stage" : $STAGE ,
-                                                                            "invocations" : $INVOCATIONS ,
-                                                                            "observed" :
-                                                                                {
-                                                                                    "standard-error" : $OBSERVED_STANDARD_ERROR ,
-                                                                                    "standard-output" : $OBSERVED_STANDARD_OUTPUT ,
-                                                                                    "status" : $OBSERVED_STATUS
-                                                                                }
-                                                                        }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
-                                                                    printf '%s' "$OBSERVED_STANDARD_ERROR" >&2
-                                                                    printf '%s' "$OBSERVED_STANDARD_OUTPUT"
-                                                                fi
-                                                            '' ;
-                                                    } ;
                                             implementation =
                                                 pkgs.writeShellApplication
                                                     {
@@ -952,96 +952,14 @@
                                                                 printf "$DIGITS" "$NEXT"
                                                             '' ;
                                                     } ;
-                                            in if config.inputs.check == null then implementation else check ;
+                                            in if config.inputs.check == null then implementation else config.inputs.check implementation ;
                                     key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "internal" ] ) ;
                                     options =
                                         {
                                             inputs =
                                                 {
                                                     ceiling = lib.mkOption { type = lib.types.ints.positive ; } ;
-                                                    check =
-                                                        lib.mkOption
-                                                            {
-                                                                type =
-                                                                    let
-                                                                        type =
-                                                                            lib.types.submodule
-                                                                                {
-                                                                                    options =
-                                                                                        {
-                                                                                            directory = lib.mkOption { type = lib.types.strMatching "/.*" ; } ;
-                                                                                            invocations =
-                                                                                                lib.mkOption
-                                                                                                    {
-                                                                                                        type =
-                                                                                                            let
-                                                                                                                type =
-                                                                                                                    lib.types.submodule
-                                                                                                                        {
-                                                                                                                            options =
-                                                                                                                                {
-                                                                                                                                    arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                                                                    standard-error =
-                                                                                                                                        lib.mkOption
-                                                                                                                                            {
-                                                                                                                                                type =
-                                                                                                                                                    lib.types.addCheck
-                                                                                                                                                    lib.types.anything
-                                                                                                                                                    (
-                                                                                                                                                        standard-error :
-                                                                                                                                                            let
-                                                                                                                                                                eval = builtins.tryEval ( builtins.deepSeq ( builtins.toJSON standard-error ) true ) ;
-                                                                                                                                                                in eval.success
-                                                                                                                                                    ) ;
-                                                                                                                                            } ;
-                                                                                                                                    standard-output =
-                                                                                                                                        lib.mkOption
-                                                                                                                                            {
-                                                                                                                                                type =
-                                                                                                                                                    lib.types.addCheck
-                                                                                                                                                    lib.types.anything
-                                                                                                                                                    (
-                                                                                                                                                        standard-output :
-                                                                                                                                                            let
-                                                                                                                                                                eval = builtins.tryEval ( builtins.deepSeq ( builtins.toJSON standard-output ) true ) ;
-                                                                                                                                                                in eval.success
-                                                                                                                                                    ) ;
-                                                                                                                                            } ;
-                                                                                                                                    status = lib.mkOption { type = lib.types.ints.between 0 255 ; } ;
-                                                                                                                                } ;
-                                                                                                                        } ;
-                                                                                                                in
-                                                                                                                    lib.types.addCheck
-                                                                                                                        ( lib.types.listOf type )
-                                                                                                                        (
-                                                                                                                            invocations :
-                                                                                                                                builtins.length invocations ==
-                                                                                                                                    builtins.length
-                                                                                                                                        (
-                                                                                                                                            lib.unique
-                                                                                                                                                (
-                                                                                                                                                    builtins.map
-                                                                                                                                                        (
-                                                                                                                                                            invocation :
-                                                                                                                                                                {
-                                                                                                                                                                    inherit ( invocation ) arguments ;
-                                                                                                                                                                }
-                                                                                                                                                        )
-                                                                                                                                                        invocations
-                                                                                                                                                )
-                                                                                                                                        )
-                                                                                                                        ) ;
-                                                                                                    } ;
-                                                                                            packages =
-                                                                                                {
-                                                                                                    coreutils = lib.mkOption { type = lib.types.package ; } ;
-                                                                                                    failure = lib.mkOption { type = lib.types.package ; } ;
-                                                                                                    jq = lib.mkOption { type = lib.types.package ; } ;
-                                                                                                } ;
-                                                                                        } ;
-                                                                                } ;
-                                                                        in lib.types.nullOr type ;
-                                                            } ;
+                                                    check = lib.mkOption { type = lib.types.nullOr ( lib.types.functionTo lib.types.package ) ; } ;
                                                     directory = lib.mkOption { type = lib.types.strMatching "/.*" ; } ;
                                                     group = lib.mkOption { type = lib.types.strMatching "[a-z_][a-z0-9_-]*" ; } ;
                                                     packages =
